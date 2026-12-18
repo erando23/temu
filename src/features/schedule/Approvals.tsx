@@ -3,7 +3,8 @@ import { X } from 'lucide-react'
 import { useAction, type Props } from '../account/account'
 import { display, hours, monday, offset, shiftName, type Day } from './pattern'
 import { localDay } from './session'
-import { Board, keyOf, ScheduleDialog, WeekNav, type Change, type Team } from './Roster'
+import { ScheduleDialog } from './ScheduleDialog'
+import { Board, keyOf, WeekNav, type Change, type Team } from './Roster'
 
 type Queue='schedule_inbox'|'schedule_decisions'|'account_inbox'
 type Request=Day & {accepted?:boolean,note?:string,reviewer?:string,decided:string,profile?:boolean,device?:boolean,site:string,name:string,position:string,author:string,by:string,reason:string|null,previous:Day|null,ownerOnly:boolean}

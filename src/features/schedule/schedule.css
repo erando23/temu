@@ -87,10 +87,36 @@
 .shift-options button:disabled { opacity:.64 }
 .shift-options small,.template-list small { display:block; font-size:.76rem; font-variant-numeric:tabular-nums }
 .shift-options button[aria-pressed=true] { background:var(--forest); color:white; border-color:var(--forest) }
+.hours-settings { width: min(100%,42rem); justify-self: center; gap: .85rem }
+.hours-settings .panel { padding: 1rem; gap: .75rem }
+.hours-settings > nav.actions { gap: .4rem 1.1rem; font-size: .9rem }
+.hours-settings > nav a { padding-block: .8rem }
+.hours-settings select { text-overflow: ellipsis }
+.outlet-hours { display: flex; justify-content: space-between; align-items: center; gap: .45rem; flex-wrap: wrap }
+.outlet-hours small { display: block; font-size: .78rem; color: var(--muted) }
+.outlet-hours strong { font-size: .92rem; font-variant-numeric: tabular-nums }
+.outlet-hours .plain { font-size: .85rem; gap: .35rem; min-height: 44px }
+.hours-settings .muted { font-size: .86rem; line-height: 1.5 }
+.hours-settings [role=status], .base-hours { background: var(--soft); color: var(--forest); padding: .7rem; border-radius: 12px; font-size: .86rem; font-weight: 650 }
+.hours-settings .shift-sheet { overflow-wrap: anywhere }
+.hours-settings .shift-sheet input[inputmode=numeric] { font-size: 1.2rem; font-weight: 650; text-align: center }
 .template-list { display:grid; gap:.5rem }
-.template-list button { display:flex; align-items:center; justify-content:space-between; gap:.5rem; text-align:right }
-.template-list small { color:var(--muted) }
-.template-list button[aria-pressed=true] { border-color:var(--accent); background:var(--soft) }
+.template-list button { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: .6rem; text-align: left; padding: .75rem; min-height: 62px }
+.template-list .kind-icon { display:grid; place-items:center; color:var(--forest); background:var(--soft); width:34px; height:34px; border-radius:11px }
+.template-list button > svg { color: var(--accent) }
+.template-list small { color:var(--muted); margin-top:.15rem }
+.template-list .custom-hours { color:var(--accent); font-weight:700 }
+.template-list .hour-value { text-align:right; font-size:.88rem; font-weight:600; font-variant-numeric:tabular-nums }
+.hour-value span { display:block }
+.template-list button:hover { border-color:var(--accent) }
+@media(max-width:360px) {
+  .hours-settings .panel { padding:.8rem; gap:.5rem }
+  .hours-settings select { padding:.65rem; margin-top:.25rem }
+  .template-list { gap:.35rem }
+  .template-list button { min-height:54px; padding:.55rem; gap:.45rem }
+  .template-list .hour-value { font-size:.82rem; max-width:7rem }
+  .template-list .kind-icon { width:28px; height:32px }
+}
 .slot.times { grid-template-columns:repeat(2,minmax(0,1fr)) }
 .roster input[inputmode=numeric] { font-variant-numeric:tabular-nums; font-size:1rem }
 .approvals article,.quick { max-width:42rem }

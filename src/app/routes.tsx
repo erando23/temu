@@ -58,7 +58,6 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
       return ['owner','admin'].includes(session.account.role)?
         <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client}/></Suspense>:<h1>Akses dibatasi</h1>
     case '/profil/tim':
-    case '/profil/tim/outlet':
     case '/profil/tim/detail':
     case '/profil/tim/edit':
     case '/profil/tim/baru':
@@ -73,14 +72,15 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
         <Today {...scheduleProps} schedule/>
         <Calendar {...scheduleProps} schedule initialDate={initialDate}/>
       </>
+    case '/profil/tim/outlet':
     case '/jadwal/jam':
     case '/jadwal/persetujuan':
       return ['owner','admin'].includes(session.account.role)?
         <Suspense fallback={<p>Memuat pengaturan…</p>}>
-          {url.pathname==='/jadwal/jam'?<Roster {...session} settings/>:<Approvals {...session} url={url} initialDate={initialDate}/>}
+          {url.pathname!=='/jadwal/persetujuan'?<Roster {...session} settings initialSite={url.searchParams.get('outlet')}/>:<Approvals {...session} url={url} initialDate={initialDate}/>}
         </Suspense>:<h1>Akses dibatasi</h1>
     case '/jadwal/tim':
-      return manages ? <Suspense fallback={<p>Memuat jadwal tim…</p>}><Roster {...session}/></Suspense> : <h1>Akses dibatasi</h1>
+      return manages ? <Suspense fallback={<p>Memuat jadwal tim…</p>}><Roster {...session} initialSite={url.searchParams.get("outlet")}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil':
       return <>
         {profile ?? <><h1>Profil saya</h1>{name && <p>{name} · {identity}</p>}</>}

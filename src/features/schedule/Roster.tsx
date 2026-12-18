@@ -1,12 +1,14 @@
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { ScheduleDialog } from './ScheduleDialog'
+import type { Outlet } from '../people/Directory'
+import { useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw, X } from 'lucide-react'
 import { useAction, type Props } from '../account/account'
 import { TimeField } from './TimeField'
-import { choiceOf, labels, ranges, ShiftHours, slotsFor, type Choice, type Member, type Template } from './ShiftHours'
+import { choiceOf, labels, ranges, OutletSettings, ShiftHours, slotsFor, type Choice, type Member, type Template } from './ShiftHours'
 import { localDay } from './session'
 import { asShift, clock, display, hours, monday, offset, plan, shiftName, weekdays, type Day, type Shift } from './pattern'
 
-type Site={id:string,name:string,time_zone:string,open_minutes:number}
+type Site=Outlet & {open_minutes:number}
 export type Change=Day & {author:string,review:boolean,ownerOnly:boolean,reason:string|null}
 export type Target=Pick<Change,'person'|'day'>
 export const keyOf=(row:Target)=>row.person+'|'+row.day
@@ -132,16 +134,6 @@ function Planner({team,first,mutate,picked,target,busy,markDirty}:{
 
 type Entry=ReturnType<typeof plan>[number]
 type Edits=Record<string,Entry>
-
-export function ScheduleDialog({close,children}: {close:()=>void,children:ReactNode}) {
-  const dialog=useRef<HTMLDialogElement>(null)
-  useLayoutEffect(()=>{
-    const sheet=dialog.current!
-    sheet.showModal()
-    return ()=>sheet.close()
-  },[])
-  return <dialog ref={dialog} className="shift-sheet" aria-labelledby="sheet-title" onCancel={event=>{event.preventDefault();close()}}>{children}</dialog>
-}
 
 function CaptainShift({team,target,picked,pending,first,apply,close,zone}:{
   team:Team,target:Target,picked?:Change,pending:Edits,first:string,zone:string,
@@ -362,7 +354,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const revision=revisionOf(team)
   if (team.production&&!admin) return <p>Jadwal DAPUR Produksi dikelola Admin.</p>
   if(settings) return team.production?<p className="panel">DAPUR Produksi · Full 08.30–15.30 atau Libur.</p>:
-    <ShiftHours site={site.id} templates={team.templates} members={team.staff} session={session} reload={reload}/>
+    <ShiftHours site={site} refreshing={refreshing} templates={team.templates} members={team.staff} session={session} reload={()=>{setRefreshing(true);reload()}}/>
   const editorKey=(picked?keyOf(picked):'new')+'|'+revision
   const last=offset(first,6)
   const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
@@ -489,7 +481,7 @@ export function WeekNav({first,move,captain=true}:{first:string,move:(day?:strin
   </div>
 }
 
-export function Roster(session:Props & {settings?:boolean}) {
+export function Roster(session:Props & {settings?:boolean,initialSite?:string|null}) {
   const settings=!!session.settings
   const dirty=useRef<string|null>(null)
   function discardChanges() {
@@ -499,15 +491,15 @@ export function Roster(session:Props & {settings?:boolean}) {
   }
   const {account,client}=session
   const [sites,setSites]=useState<Site[]>([])
-  const [id,setSite]=useState(account.outlet_id)
+  const [id,setSite]=useState(session.initialSite||account.outlet_id)
   const [version,update]=useState(0)
   const [failed,setFailed]=useState(false)
-  const site=sites.find(s=>s.id===id)??sites[0]
+  const site=sites.find(s=>s.id===id)??sites.find(s=>s.id===account.outlet_id)??sites[0]
   const [selected,select]=useState<string>()
   const first=selected??monday(localDay(new Date(),site?.time_zone??account.time_zone))
   useEffect(()=>{
     let cancelled=false
-    client.from('outlets').select('id,name,time_zone,open_minutes').order('name').then(({data,error})=>{
+    client.from('outlets').select('id,name,time_zone,open_minutes,opens_at,closes_at').order('name').then(({data,error})=>{
       if (cancelled) return
       setFailed(!!error)
       setSites(data??[])
@@ -520,11 +512,11 @@ export function Roster(session:Props & {settings?:boolean}) {
     if(next!==first&&discardChanges()) select(day)
   }
   const captain=account.role==='captain'
-  return <div className={captain?'account roster captain-week':'account roster'}>
-    <div className="intro"><h1>{settings?'Jam shift':'Jadwal tim'}</h1>
+  return <div className={settings?'account roster hours-settings':captain?'account roster captain-week':'account roster'}>
+    <div className="intro"><h1>{settings?'Outlet & jam shift':'Jadwal tim'}</h1>
       {captain&&site&&sites.length===1&&<span className="season">{site.name}</span>}
-      {account.role!=='captain'&&<div className="actions">
-        {settings?<a href="/jadwal/tim">Jadwal tim</a>:<a href="/jadwal/jam">Jam shift</a>}
+      {!settings&&!captain&&<div className="actions">
+        <a href={site?"/jadwal/jam?outlet="+site.id:"/jadwal/jam"}>Jam shift</a>
         <a href={site?'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first:'/jadwal/persetujuan'}>Persetujuan jadwal</a>
       </div>}
     </div>
@@ -537,9 +529,13 @@ export function Roster(session:Props & {settings?:boolean}) {
           {!settings&&!captain&&<label>Tanggal dalam pekan<input type="date" value={first} onChange={e=>{if(e.target.value)move(monday(e.target.value))}}/></label>}
         </div>
         {!settings&&<WeekNav first={first} move={move} captain={captain}/>}
-        {!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
+        {settings?<OutletSettings key={site.id} site={site} client={client} refresh={refresh}/>:!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
       </section>
-      <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first} site={site} session={session} first={first} refresh={refresh}/>
+      <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first} refresh={refresh}/>
+      {settings&&<nav className="actions" aria-label="Jadwal outlet">
+        <a href={'/jadwal/tim?outlet='+site.id}>Jadwal tim</a>
+        <a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Persetujuan jadwal</a>
+      </nav>}
     </>}
   </div>
 }

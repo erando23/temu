@@ -1,9 +1,8 @@
 import { display } from '../schedule/pattern'
-import { TimeField } from '../schedule/TimeField'
 import { ReviewAccount } from '../account/Profile'
 import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ChevronRight, Eye, EyeOff, Pencil, Search, CalendarCheck, CalendarDays, Clock3, ClipboardCheck, KeyRound, QrCode, Store, UserRoundPlus, UsersRound } from 'lucide-react'
+import { ChevronRight, Eye, EyeOff, Pencil, Search, CalendarCheck, CalendarDays, Clock3, ClipboardCheck, KeyRound, QrCode, UserRoundPlus, UsersRound } from 'lucide-react'
 import { Roles, type Permission } from '../access/Roles'
 import { loginEmail } from '../../../supabase/functions/_shared/phone'
 import type { DateKey, Id } from '../../../supabase/functions/_shared/types'
@@ -12,7 +11,7 @@ import './directory.css'
 export const TeamRoute = createContext<URL | null>(null)
 const root = '/profil/tim'
 const roles = {employee:'Karyawan', captain:'Captain', admin:'Admin', owner:'Owner'}
-const titles = { '': 'Karyawan', outlet:'Outlet', detail:'Detail karyawan', edit:'Edit karyawan', baru:'Tambah karyawan',
+const titles = { '': 'Karyawan', detail:'Detail karyawan', edit:'Edit karyawan', baru:'Tambah karyawan',
   pindah:'Pindah outlet', status:'Resign dan rekrut ulang', akses:'Hak akses' }
 
 export type Person = {
@@ -46,8 +45,8 @@ export function Directory({client,role,canReadRoster}: Props) {
     {manager&&<a href="/profil/rekonsiliasi">{role==='owner'&&<CalendarCheck aria-hidden/>}Rekap absensi</a>}
     <a href={root}>{role==='owner' && <UsersRound aria-hidden/>}Karyawan</a>
     {(manager || role==='captain')&&<a href="/jadwal/tim">{role==='owner'&&<CalendarDays aria-hidden/>}Jadwal tim</a>}
-    {manager && <><a href={root + '/baru'}>{role==='owner' && <UserRoundPlus aria-hidden/>}Akun baru</a><a href={root + '/outlet'}>{role==='owner' && <Store aria-hidden/>}Outlet</a></>}
-    {manager&&<><a href="/jadwal/jam"><Clock3 aria-hidden/>Jam shift</a>
+    {manager && <a href={root + '/baru'}>{role==='owner' && <UserRoundPlus aria-hidden/>}Akun baru</a>}
+    {manager&&<><a href="/jadwal/jam"><Clock3 aria-hidden/>Outlet &amp; jam shift</a>
       <a href="/jadwal/persetujuan"><ClipboardCheck aria-hidden/>Persetujuan jadwal</a></>}
     {manager&&<a href="/profil/aturan-absensi">{role==='owner'&&<QrCode aria-hidden/>}Aturan absensi</a>}
     {role === 'owner' && <a href={root + '/akses'}><KeyRound aria-hidden/>Hak akses</a>}
@@ -212,7 +211,7 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
       const result = await request()
       if (result.error) throw result.error
       setNotice(success)
-      if (page==='akses' || page==='outlet') reload(v=>v+1)
+      if (page==='akses') reload(v=>v+1)
     } catch (failure) {
       const code=(failure as {code?:string})?.code
       if(code==='40001') return setError('Data sudah berubah. Muat ulang sebelum mengedit kembali.')
@@ -238,7 +237,6 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
       if (!loginEmail(fields.phone)) return setError('Masukkan nomor HP Indonesia yang valid.')
       return save(() => client.functions.invoke('accounts',{body:fields}), 'Akun dibuat. Sampaikan sandi awal secara pribadi.')
     }
-    if (page==='outlet') return save(() => client.rpc('configure_outlet',{...fields,opening:fields.opening.replace('.',':'),closing:fields.closing.replace('.',':'),site:site.id}),'Outlet dan bisnis diperbarui.')
     if (page==='akses') return save(() => client.rpc('set_permission',{...fields,enabled:true}),'Izin diberikan.')
     const operation = page==='pindah' ? 'transfer' : person?.active ? 'resign' : 'rehire'
     void save(() => client.rpc('change_employment',{person:id,operation,effective:today,...fields}), 'Perubahan status tersimpan.')
@@ -247,7 +245,7 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
     void save(() => client.rpc('set_permission',{person:g.employee_id,site:g.outlet_id,label:g.custom_role,
       capability:g.action,enabled:false}), 'Izin dicabut.')
   }
-  if(notice&&page!=='akses'&&page!=='outlet'){
+  if(notice&&page!=='akses'){
     const outlet=page==='baru'||page==='status'&&!person?.active?site.id:origin||current?.id||site.id
     return <section className="panel team">
       <p role="status">{notice}</p>
@@ -258,20 +256,7 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
   const jobs=[...new Set(people.filter(p=>p.role!=='owner').map(p=>p.position))].sort()
 
   return <form className="panel team" onSubmit={submit}>
-    <fieldset disabled={busy} key={page==='outlet' ? site.id : page}>
-      {page==='outlet' && <>
-        <label>Nama bisnis<input name="business_name" required defaultValue={business.name} maxLength={80}/></label>
-        <label>Awalan NIK berikutnya<input name="prefix" required defaultValue={business.nik_prefix} pattern="[A-Za-z0-9]{1,8}"/></label>
-        <label>Outlet<select value={site.id} onChange={e => setSelected(e.target.value)}>{options}</select></label>
-        <label>Nama outlet<input name="label" required defaultValue={site.name} maxLength={80}/></label>
-        <label>Zona waktu<select name="zone" defaultValue={site.time_zone}>
-          <option value="Asia/Jakarta">WIB</option><option value="Asia/Makassar">WITA</option>
-          <option value="Asia/Jayapura">WIT</option>
-        </select></label>
-        <TimeField name="opening" label="Buka" value={site.opens_at.slice(0,5)}/>
-        <TimeField name="closing" label="Tutup" value={site.closes_at.slice(0,5)} end/>
-        <button className="primary">Simpan pengaturan</button>
-      </>}
+    <fieldset disabled={busy} key={page}>
       {(page==='baru'||page==='edit')&&<>
         {page==='baru'?<label>Outlet<select name="outlet_id" value={site.id} onChange={e=>setSelected(e.target.value)}>{options}</select></label>:
           <p className="muted">{current?.name} · {person?.nik} · {person&&roles[person.role]}</p>}
