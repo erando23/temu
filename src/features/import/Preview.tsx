@@ -1,3 +1,4 @@
+import { LocalTimeField, localTimestamp } from '../schedule/TimeField'
 import { useEffect, useState, type FormEvent } from 'react'
 import { maxBytes, previewDigest, previewLog, type ImportPreview, type Mapping } from '../../../supabase/functions/p208/parse'
 import { useAction, type Props } from '../account/account'
@@ -175,7 +176,7 @@ function Transactions({client,machine,links,placements}:Pick<Props,'client'>&{ma
             for (let n=0;n<bytes.length;n+=8192) binary+=String.fromCharCode(...bytes.subarray(n,n+8192))
             const {data,error}=await client.functions.invoke('p208',{body:{
               file:btoa(binary),machine:machine.id,digest:await previewDigest(bytes,links),
-              clockOk:fields.get('clock')==='ok',from:fields.get('from'),to:fields.get('to'),
+              clockOk:fields.get('clock')==='ok',from:localTimestamp(fields,'from'),to:localTimestamp(fields,'to'),
             }})
             if (error || !data) throw 'Impor belum dikonfirmasi. Periksa jam, batas cakupan dan konflik ID. Muat ulang pemetaan lalu ulangi pratinjau.'
             confirm(data)
@@ -189,8 +190,10 @@ function Transactions({client,machine,links,placements}:Pick<Props,'client'>&{ma
           </select></label>
           {full&&<>
             <p>Isi batas ekspor yang sudah diperiksa, termasuk jendela awal hingga sesi terakhir selesai. Zona {machine.zone}.</p>
-            <label>Mulai<input name="from" type="datetime-local" required onChange={()=>check(false)}/></label>
-            <label>Hingga sebelum<input name="to" type="datetime-local" required onChange={()=>check(false)}/></label>
+            <div onChange={()=>check(false)}>
+              <LocalTimeField name="from" label="mulai"/>
+              <LocalTimeField name="to" label="akhir (eksklusif)"/>
+            </div>
           </>}
           <label><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/> Saya sudah memeriksa mesin, waktu, cakupan dan karyawan untuk simulasi ini.</label>
           <button className="primary" disabled={!checked}>Konfirmasi impor uji</button>

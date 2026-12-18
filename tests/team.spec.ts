@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures/accounts'
-import { clock, monday } from '../src/features/schedule/pattern'
+import { clock, monday, offset } from '../src/features/schedule/pattern'
 import { localDay } from '../src/features/schedule/session'
 
 test.use({suite:'team',extraWorkers:30,viewport:{width:320,height:740}})
@@ -37,7 +37,19 @@ test('Sesi mendatang tanpa QR belum menunjukkan kehadiran',async({accounts:{admi
   await page.goto('/profil/kehadiran')
   await page.getByLabel('Tanggal kerja').fill(future)
   await expect(page.getByText('Sesi belum dimulai')).toBeVisible()
+  await page.getByRole('button',{name:'Hari sebelumnya'}).click()
+  await expect(page.getByLabel('Tanggal kerja')).toHaveValue(offset(future,-1))
+  await page.getByRole('button',{name:'Hari berikutnya'}).click()
+  await expect(page.getByLabel('Tanggal kerja')).toHaveValue(future)
+  await page.getByRole('button',{name:'Hari ini',exact:true}).click()
+  await expect(page.getByLabel('Tanggal kerja')).toHaveValue(localDay(new Date(),zone))
   await expect(page.getByText('Hadir sementara')).toHaveCount(0)
+  await page.getByLabel('Tanggal kerja').fill(future)
+  await page.getByRole('link',{name:'Tinjau dan koreksi jam'}).click()
+  await expect(page.getByLabel('Tanggal kerja')).toHaveValue(future)
+  await expect(page.locator('article')).toHaveCount(1)
+  await page.getByRole('link',{name:/← Kehadiran tim/}).click()
+  await expect(page.getByLabel('Tanggal kerja')).toHaveValue(future)
 })
 
 test('Formulir bertahan saat koneksi terganggu dan hilang saat akses dicabut',async({accounts:{captain},page})=>{
@@ -45,7 +57,16 @@ test('Formulir bertahan saat koneksi terganggu dan hilang saat akses dicabut',as
   await page.goto('/profil/kehadiran')
   await page.getByLabel('Tanggal kerja').fill(day)
   const row=page.locator('article').filter({has:page.getByText('Lina',{exact:true})})
-  await row.getByText('Catat kehadiran').click()
+  await row.locator('summary').first().click()
+  await expect(row.getByLabel('Tanggal masuk')).toHaveValue(day)
+  const time=row.getByLabel('Jam masuk')
+  await time.fill('2400')
+  await expect(time).toHaveValue('24.00')
+  expect(await time.evaluate((el:HTMLInputElement)=>el.checkValidity())).toBe(false)
+  await time.fill('1735')
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
+  await expect(time).toHaveValue('17.35')
+  expect(await time.evaluate((el:HTMLInputElement)=>el.checkValidity())).toBe(true)
   await row.getByLabel('Alasan').fill('Kamera rusak')
   let status=503
   await page.route('**/functions/v1/team-status',route=>route.fulfill({status,json:{error:'gagal'}}))
@@ -67,6 +88,9 @@ test('Dashboard Captain memperlihatkan 30 QR berbeda melalui pembaruan otomatis'
   await page.getByLabel('Tanggal kerja').fill(day)
   const rows=page.locator('[data-receipt]')
   await expect(page.getByText('Belum ada data',{exact:true})).toHaveCount(33)
+  await page.getByRole('button',{name:/Periksa 0/}).click()
+  await expect(page.getByText('Tidak ada sesi yang cocok.')).toBeVisible()
+  await page.getByRole('button',{name:/Semua 33/}).click()
   const workers=Object.entries(accounts).filter(([key])=>key.startsWith('extra')).map(([,u])=>u)
   for (const u of workers) expect((await u.db.rpc('register_device',{device:u.device})).error).toBeNull()
   const {data:credential}=await admin.db.rpc('configure_qr',{site,lat:-6.2,lng:106.8,radius:80,seconds:120,rotate:true})
@@ -99,12 +123,15 @@ test('Laporan kamera, internet dan layar QR ke Owner tanpa alpa',async({accounts
   await page.getByLabel('Tanggal kerja').fill(day,{timeout:8000})
   for (const [name,kind] of [['Lina','camera'],['Rudi','internet'],['Rio','qr']]) {
     const row=page.locator('article').filter({has:page.getByText(name,{exact:true})})
-    await row.getByText('Catat kehadiran').click()
+    await row.locator('summary').first().click()
     await row.getByLabel('Gangguan').selectOption(kind)
-    await row.getByLabel('Waktu masuk').fill(localDay(new Date(),zone)+'T'+clock(new Date().toISOString(),zone))
+    await row.getByLabel('Tanggal masuk').fill(localDay(new Date(),zone))
+    await row.getByLabel('Jam masuk').fill(clock(new Date().toISOString(),zone))
     await row.getByLabel('Alasan').fill('Alat mati')
+    await row.getByText('Tambah bukti').click()
     await row.getByLabel('Bukti').fill('Saksi Ayu')
     await row.getByRole('button',{name:'Kirim ke Owner'}).click()
+    await expect(page.getByText(name+' · Absen manual terkirim ke Owner')).toBeVisible()
     await expect(row.getByText('Menunggu Owner')).toBeVisible()
   }
   await expect(page.getByText(/alpa/i)).toHaveCount(0)
@@ -112,6 +139,7 @@ test('Laporan kamera, internet dan layar QR ke Owner tanpa alpa',async({accounts
   await page.goto('/profil/kehadiran')
   await page.getByLabel('Tanggal kerja').fill(day)
   const row=page.locator('article').filter({has:page.getByText('Lina',{exact:true})})
+  await row.locator('summary').first().click()
   await row.getByLabel('Alasan keputusan').fill('Kehadiran disaksikan')
   await row.getByRole('button',{name:'Sahkan jam masuk'}).click()
   await expect(row.getByText('Terverifikasi',{exact:true})).toBeVisible()
@@ -147,6 +175,7 @@ test('Laporan kamera, internet dan layar QR ke Owner tanpa alpa',async({accounts
   const history=page.getByRole('region',{name:'Bukti sesi yang diganti'})
   await expect(history.locator('[data-receipt="'+proof.data.id+'"]')).toBeVisible()
   const previous=history.locator('article').filter({hasText:'Rio'})
+  await previous.locator('summary').first().click()
   await previous.getByLabel('Alasan keputusan').fill('Sudah dikonfirmasi')
   await previous.getByRole('button',{name:'Sahkan jam masuk'}).click()
   await expect(previous.getByText('Terverifikasi',{exact:true})).toBeVisible()

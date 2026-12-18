@@ -48,9 +48,9 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
     case '/jadwal/riwayat':
     case '/profil/rekonsiliasi':
       return (url.pathname==='/jadwal/riwayat'?!owner:manages)?
-        <Suspense fallback={<p>Memuat bukti…</p>}><Reconcile {...session} url={url} today={today}/></Suspense>:<h1>Akses dibatasi</h1>
+        <Suspense fallback={<p>Memuat bukti…</p>}><Reconcile {...session} url={url} today={today} initialDate={initialDate}/></Suspense>:<h1>Akses dibatasi</h1>
     case '/profil/kehadiran':
-      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now}/></Suspense> : <h1>Akses dibatasi</h1>
+      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialDate={initialDate}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil/aturan-absensi':
       return ['owner','admin'].includes(session.account.role)?
         <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client}/></Suspense>:<h1>Akses dibatasi</h1>

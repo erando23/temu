@@ -1,3 +1,4 @@
+import { LocalTimeField, localTimestamp } from '../schedule/TimeField'
 import { useEffect, useState, type FormEvent } from 'react'
 import type { Evidence, SessionResult } from '../../../supabase/functions/p208/match'
 import { useAction, type Props } from '../account/account'
@@ -12,11 +13,14 @@ type Row=Evidence['session'] & Pick<Evidence,'receipt'|'covered'> & Pick<Session
 export type Month={sessions:Row[],now:string,locks:{employeeId:string,name:string,changed:boolean}[]}
 const labels={verified:'Terverifikasi',pending:'Belum dimulai',review:'Perlu diperiksa',missing:'Belum ada data'}
 
-export default function Reconcile({client,account,url,today}:Props&{url:URL,today:string}) {
+export default function Reconcile({client,account,url,today,initialDate}:Props&{url:URL,today:string,initialDate?:string}) {
   const personal=url.pathname==='/jadwal/riwayat'
   const [sites,setSites]=useState<{id:string,name:string}[]>([])
+  const daily=!personal&&account.role==='captain'
+  const [date,setDate]=useState(initialDate??today)
   const requested=url.searchParams.get('bulan')??''
-  const [month,choose]=useState(/^20\d\d-(0[1-9]|1[0-2])$/.test(requested)?requested:today.slice(0,7))
+  const [period,choose]=useState(/^20\d\d-(0[1-9]|1[0-2])$/.test(requested)?requested:today.slice(0,7))
+  const month=daily?date.slice(0,7):period
   const [site,select]=useState(personal?null:account.role==='captain'?account.outlet_id:url.searchParams.get('outlet')||account.outlet_id)
   const [data,setData]=useState<Month|null>()
   const [version,update]=useState(0)
@@ -33,17 +37,19 @@ export default function Reconcile({client,account,url,today}:Props&{url:URL,toda
     })
     return ()=>{live=false}
   },[client,month,site,version])
+  const rows=data?.sessions.filter(s=>!daily||s.workDate===date)
   return <>
-    <a href={personal?'/jadwal':'/profil/kehadiran'}>← {personal?'Jadwal saya':'Kehadiran tim'}</a>
+    <a href={personal?'/jadwal':'/profil/kehadiran'+(daily?'?tanggal='+date:'')}>← {personal?'Jadwal saya':'Kehadiran tim'}</a>
     <h1>{personal?'Riwayat hadir':'Tinjau kehadiran'}</h1>
     <section className="panel team account monitor">
       {!personal&&(sites.length?<label>Outlet<select value={site??''} onChange={e=>select(e.target.value)}>
         {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>:<strong>{account.outlet}</strong>)}
-      <label>Bulan kerja<input type="month" value={month} onChange={e=>{if(e.target.value)choose(e.target.value)}}/></label>
+      {daily?<label>Tanggal kerja<input type="date" value={date} onChange={e=>setDate(e.target.value||today)}/></label>:
+      <label>Bulan kerja<input type="month" value={month} onChange={e=>{if(e.target.value)choose(e.target.value)}}/></label>}
       <button className="plain" onClick={reload}>Perbarui</button>
       {data===null?<p role="alert">Periksa koneksi dan akses outlet.</p>:!data?<p role="status">Memuat bukti…</p>:
-        !data.sessions.length?<p>Tidak ada sesi terbit pada bulan ini.</p>:data.sessions.map(s=>
+        !rows?.length?<p>Tidak ada sesi terbit pada {daily?'tanggal':'bulan'} ini.</p>:rows.map(s=>
           <Compare key={s.id} client={client} row={s} reload={reload} now={data.now} role={personal?'employee':account.role}/>)}
     </section>
   </>
@@ -56,11 +62,11 @@ function Compare({row:s,role,now,client,reload}:Pick<Props,'client'|'reload'>&{r
   const local=(instant:string)=>new Date(instant).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium',timeZone:s.zone})
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    const fields=Object.fromEntries(new FormData(e.currentTarget))
+    const fields=new FormData(e.currentTarget)
     const accept=(e.nativeEvent as SubmitEvent).submitter?.getAttribute('value')==='yes'
     run(async()=>{
-      const result=pending?await client.rpc('decide_time',{ref:proposal.id,note:fields.note,accept}):
-        await client.rpc('propose_time',{site:s.outletId,slot:s.id,...fields})
+      const result=pending?await client.rpc('decide_time',{ref:proposal.id,note:fields.get('note'),accept}):
+        await client.rpc('propose_time',{site:s.outletId,slot:s.id,local_time:localTimestamp(fields),reason:fields.get('reason')})
       if (result.error) throw 'Belum tersimpan. Periksa jam dan akses. Jika bukti berubah, perbarui lalu tolak usulan lama.'
       reload()
     })
@@ -79,11 +85,12 @@ function Compare({row:s,role,now,client,reload}:Pick<Props,'client'|'reload'>&{r
       {p.reviewedAt&&<p>{p.approved?'Disetujui':'Ditolak'} oleh {p.reviewer} · {local(p.reviewedAt)} · {p.decision}</p>}
     </div>)}
     {!s.retired&&!pending&&s.incident?.approved!==null&&role==='captain'&&Date.parse(now)>=Date.parse(s.end)&&
+      <details><summary>Usulkan koreksi jam</summary>
       <form onSubmit={submit}><fieldset disabled={busy}>
-        <label>Usulan jam masuk · {s.zone}<input name="local_time" type="datetime-local" step="1" required/></label>
+        <LocalTimeField label="usulan" day={s.workDate} seconds/>
         <label>Alasan usulan<input name="reason" maxLength={500} required/></label>
         <button className="primary">Usulkan jam</button>
-      </fieldset></form>}
+      </fieldset></form></details>}
     {pending&&role==='owner'&&<form onSubmit={submit}><fieldset disabled={busy}>
       <label>Alasan keputusan<input name="note" maxLength={500} required/></label>
       <button className="primary" value="yes" disabled={s.retired}>Sahkan usulan</button>

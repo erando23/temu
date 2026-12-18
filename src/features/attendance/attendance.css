@@ -14,6 +14,51 @@
 .monitor article { scroll-margin-top: 5rem; gap: .55rem }
 .monitor article h2 { font-size: 1.05rem }
 .monitor summary { color: var(--forest); padding-block: .45rem; cursor: pointer; font-weight: 650 }
-.monitor .team-row span { font-weight: 700 }
 .monitor [role=alert] { color: #822f15; background: #fff1da; border-radius: 12px; padding: .8rem }
 .monitor fieldset { margin-top: .75rem }
+
+.day-nav,.check-filters,.check-row > summary,.daily-total {
+  display: grid; gap: .5rem; align-items: center; font-variant-numeric: tabular-nums;
+}
+.day-nav { grid-template-columns: 42px minmax(0,1fr) 42px auto; gap: .25rem }
+.team .day-nav input[type=date] { margin: 0; padding: .5rem .3rem; text-align: center; min-height: 44px }
+.day-nav button { background: var(--soft); border-radius: 12px; min-height: 44px }
+.day-nav button:last-child { padding-inline: .5rem }
+.day-nav button:disabled { cursor: default }
+.daily-total {
+  grid-template-columns: 1fr auto; padding: .75rem; border-radius: 14px;
+  font-size: .9rem; background: var(--soft);
+}
+.daily-total p { color: var(--muted); font-size: .8rem }
+.daily-total button { gap: .35rem }
+.check-filters { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem }
+.check-filters button {
+  font-weight: 700; border-radius: 12px; font-size: .83rem; min-height: 44px;
+  padding: .25rem; border: 1px solid var(--line); background: var(--surface);
+}
+.check-filters [aria-pressed=true] { color: white; background: var(--accent); border-color: var(--accent) }
+.check-row { border-top: 1px solid var(--line) }
+.monitor .check-row > summary {
+  grid-template-columns: auto 1fr minmax(4.6rem,32%) auto;
+  font-size: .94rem; padding-block: .8rem; color: var(--ink); line-height: 1.35;
+}
+.check-row > summary::-webkit-details-marker { display: none }
+.check-row > summary small { display: block; font-size: .78rem; margin-top: .15rem }
+.check-row > summary span:first-of-type small,.check-row [data-state=missing],.check-row [data-state=pending] { color: var(--muted) }
+.check-row [data-state=verified] { color: #076351 }
+.check-row [data-state=review],.check-row .late { color: #994210 }
+.check-row span[data-state] { text-align: right }
+.check-row[open] > summary svg:last-child { transform: rotate(180deg) }
+.check-detail { display: grid; grid-template-columns: minmax(0,1fr); gap: .6rem; padding: .85rem; background: var(--canvas); border-radius: 14px; margin-bottom: .8rem }
+.check-detail fieldset { gap: .7rem }
+.local-time { grid-template-columns: minmax(0,1.55fr) minmax(0,1fr) }
+.team .local-time input:not([type=checkbox]) { padding-inline: .4rem; min-height: 48px }
+@media (max-width: 375px) {
+  .day-nav { grid-template-columns: 40px minmax(0,1fr) 40px auto }
+  .team .day-nav input[type=date] { font-size: .86rem }
+  .day-nav button:last-child { padding-inline: .25rem; font-size: .8rem }
+  .daily-total { font-size: .8rem; padding: .6rem; gap: .2rem }
+  .daily-total p,.daily-total button { font-size: .76rem }
+  .check-row > summary { gap: .35rem }
+  .local-time { grid-template-columns: minmax(0,1fr) }
+}
