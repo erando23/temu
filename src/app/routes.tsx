@@ -56,7 +56,7 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
       return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialDate={initialDate} outlet={url.searchParams.get('outlet')}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil/aturan-absensi':
       return ['owner','admin'].includes(session.account.role)?
-        <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client}/></Suspense>:<h1>Akses dibatasi</h1>
+        <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client} initialSite={url.searchParams.get("outlet")||session.account.outlet_id}/></Suspense>:<h1>Akses dibatasi</h1>
     case '/profil/tim':
     case '/profil/tim/detail':
     case '/profil/tim/edit':

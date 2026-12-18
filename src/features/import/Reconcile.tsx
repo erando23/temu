@@ -7,7 +7,7 @@ import '../attendance/attendance.css'
 
 type Proposal={id:string,at:string,author:string,reason:string,approved:boolean|null,decision:string,reviewer:string,reviewedAt:string}
 type Row=Evidence['session'] & Pick<Evidence,'receipt'|'covered'> & Pick<SessionResult,'status'|'verifiedAt'> & {
-  name:string,retired:boolean,risk:string|null,proposals:Proposal[],
+  lateAfter?:string,name:string,retired:boolean,risk:string|null,proposals:Proposal[],
   incident:{kind:string,approved:boolean|null,at:string}|null,
 }
 export type Month={sessions:Row[],now:string,locks:{employeeId:string,name:string,changed:boolean}[]}

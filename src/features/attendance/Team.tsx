@@ -10,7 +10,7 @@ import './attendance.css'
 const labels={pending:'Bukti tercatat',missing:'Belum ada data',verified:'Terverifikasi',review:'Perlu diperiksa'}
 const icons={verified:CircleCheck,missing:CircleDashed,pending:Clock3,review:CircleAlert}
 export type TeamRow=Session & {
-  name:string,receipt:Receipt|null,incident:Incident|null,state:keyof typeof labels,verifiedAt:string|null,
+  lateAfter?:string,name:string,receipt:Receipt|null,incident:Incident|null,state:keyof typeof labels,verifiedAt:string|null,
   risk:'selfie_required'|'location_rejected'|null,observedAt:string|null,hasSelfie:boolean
 }
 type Board={rows:TeamRow[],history:TeamRow[],serverTime:string}
@@ -100,7 +100,7 @@ function BoardView({client,account,site,day}:Pick<Props,'account'|'client'>&{sit
     const at=s.verifiedAt??s.receipt?.receivedAt
     const state=needsCheck(s)?'review':s.state
     const Icon=icons[state]
-    const late=at&&Date.parse(at)>Date.parse(s.start)
+    const late=at&&Date.parse(at)>Date.parse(s.lateAfter??s.start)
     const status=s.incident?.approved===null?'Menunggu Owner':
       state==='pending'&&!s.receipt?'Sesi belum dimulai':labels[state]
     return <article id={'s'+s.id} key={s.id} hidden={!retired&&!matches(s)}>
@@ -124,7 +124,7 @@ function BoardView({client,account,site,day}:Pick<Props,'account'|'client'>&{sit
             <p className="muted">Diterima server · {s.receipt.receivedAt}</p>
           </details>}
           {s.verifiedAt&&<p>Jam disahkan · {timeText(s.verifiedAt,s.zone)}</p>}
-          {late&&!s.verifiedAt&&<p>QR setelah awal sesi · perlu verifikasi</p>}
+          {late&&!s.verifiedAt&&<p>QR melewati toleransi · perlu verifikasi</p>}
           {s.risk&&s.observedAt&&<p>Perubahan lokasi · {timeText(s.observedAt,s.zone)} · {
             s.risk==='location_rejected'?'QR ditolak, periksa manual':'Periksa selfie dan bukti masuk'}</p>}
           <Issue retired={retired} client={client} account={account} row={s} reload={()=>{

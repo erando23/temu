@@ -8,7 +8,7 @@ import { choiceOf, labels, ranges, OutletSettings, ShiftHours, slotsFor, type Ch
 import { localDay } from './session'
 import { asShift, clock, display, hours, monday, offset, plan, shiftName, weekdays, type Day, type Shift } from './pattern'
 
-type Site=Outlet & {open_minutes:number}
+type Site=Outlet
 export type Change=Day & {author:string,review:boolean,ownerOnly:boolean,reason:string|null}
 export type Target=Pick<Change,'person'|'day'>
 export const keyOf=(row:Target)=>row.person+'|'+row.day
@@ -273,9 +273,9 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review}:{
   </section>
 }
 
-function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
+function Week({site,first,session,dirty,discardChanges,settings}:{
   settings:boolean,
-  site:Site,first:string,session:Props,refresh:()=>void,dirty:{current:string|null},discardChanges:()=>boolean
+  site:Site,first:string,session:Props,dirty:{current:string|null},discardChanges:()=>boolean
 }) {
   const {account,client}=session
   const admin=account.role!=='captain'
@@ -337,7 +337,6 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       if(!admin) setRefreshing(true)
       setNotice(message)
       requestAnimationFrame(()=>document.getElementById('jadwal-actions')?.scrollIntoView({block:'start'}))
-      if(name==='set_open_minutes') refresh()
       if(saved) {
         dirty.current=null
         setEdits({})
@@ -455,15 +454,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
           onChange={e=>mutate('set_split_permission',{person:p.id,enabled:e.target.checked},'Izin Split diperbarui.')}/> {p.name}
       </label>)}
     </section>}
-    {admin&&<form className="account panel" onSubmit={e=>{
-      e.preventDefault()
-      mutate('set_open_minutes',{minutes:Number(new FormData(e.currentTarget).get('minutes'))},'Jendela absen tersimpan.')
-    }}>
-      <h2>Jendela absen · {site.name}</h2>
-      <p className="muted">Perubahan hanya berlaku untuk sesi baru. Sesi yang sudah dibuat tetap memakai waktu buka semula.</p>
-      <label>Menit sebelum sesi<input type="number" name="minutes" defaultValue={site.open_minutes} required min={0} max={1440}/></label>
-      <button className="plain" disabled={busy}>Simpan waktu buka</button>
-    </form>}
+    {admin&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR · {site.name}</a>}
   </>
 }
 
@@ -499,7 +490,7 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
   const first=selected??monday(localDay(new Date(),site?.time_zone??account.time_zone))
   useEffect(()=>{
     let cancelled=false
-    client.from('outlets').select('id,name,time_zone,open_minutes,opens_at,closes_at').order('name').then(({data,error})=>{
+    client.from('outlets').select('id,name,time_zone,opens_at,closes_at').order('name').then(({data,error})=>{
       if (cancelled) return
       setFailed(!!error)
       setSites(data??[])
@@ -531,8 +522,9 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
         {!settings&&<WeekNav first={first} move={move} captain={captain}/>}
         {settings?<OutletSettings key={site.id} site={site} client={client} refresh={refresh}/>:!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
       </section>
-      <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first} refresh={refresh}/>
+      <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first}/>
       {settings&&<nav className="actions" aria-label="Jadwal outlet">
+        <a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR</a>
         <a href={'/jadwal/tim?outlet='+site.id}>Jadwal tim</a>
         <a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Persetujuan jadwal</a>
       </nav>}

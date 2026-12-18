@@ -48,7 +48,7 @@ export function Directory({client,role,canReadRoster}: Props) {
     {manager && <a href={root + '/baru'}>{role==='owner' && <UserRoundPlus aria-hidden/>}Akun baru</a>}
     {manager&&<><a href="/jadwal/jam"><Clock3 aria-hidden/>Outlet &amp; jam shift</a>
       <a href="/jadwal/persetujuan"><ClipboardCheck aria-hidden/>Persetujuan jadwal</a></>}
-    {manager&&<a href="/profil/aturan-absensi">{role==='owner'&&<QrCode aria-hidden/>}Aturan absensi</a>}
+    {manager&&<a href="/profil/aturan-absensi">{role==='owner'&&<QrCode aria-hidden/>}Aturan absensi &amp; QR</a>}
     {role === 'owner' && <a href={root + '/akses'}><KeyRound aria-hidden/>Hak akses</a>}
   </section>
   if ((!manager && page) || (page === 'akses' && role !== 'owner')) return <h1>Akses dibatasi</h1>

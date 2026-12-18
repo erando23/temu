@@ -22,7 +22,7 @@ const keys=Object.keys(metrics) as Metric[]
 function attendanceDay(rows:Row[]) {
   const active=rows.filter(s=>!s.retired)
   const verified=active.filter(s=>s.status==='verified')
-  const late=verified.some(s=>s.verifiedAt&&Date.parse(s.verifiedAt)>Date.parse(s.start))
+  const late=verified.some(s=>s.verifiedAt&&Date.parse(s.verifiedAt)>Date.parse(s.lateAfter??s.start))
   const state:keyof typeof statuses=!active.length?'empty':
     active.some(s=>s.status==='review'||s.status==='pending'&&s.receipt)?'review':
     active.some(s=>s.status==='missing')?'missing':verified.length<active.length?'pending':

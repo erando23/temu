@@ -31,3 +31,9 @@ it('satu sesi perlu pemeriksaan tidak hilang dari ringkasan harian',()=>{
   expect(report({...first,status:'review',verifiedAt:null},missing).totals).toEqual({present:0,late:0,missing:0,review:1})
   expect(report(first,{...missing,retired:true}).days[0]).toMatchObject({state:'present',detail:'07.59'})
 })
+
+it('tepat di batas toleransi masih hadir, lewat satu detik dihitung terlambat',()=>{
+  const pm={...second,lateAfter:day+'T16:05:00+07:00'}
+  expect(report(first,pm).days[0].state).toBe('present')
+  expect(report(first,{...pm,verifiedAt:day+'T16:05:01+07:00'}).days[0].state).toBe('late')
+})
