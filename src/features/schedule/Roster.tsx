@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw } from 'lucide-react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { CalendarDays, ChevronLeft, ChevronRight, Copy, Pencil, RefreshCw, X } from 'lucide-react'
 import { useAction, type Props } from '../account/account'
 import { TimeField } from './TimeField'
 import { choiceOf, labels, ranges, ShiftHours, slotsFor, type Choice, type Member, type Template } from './ShiftHours'
 import { localDay } from './session'
-import { asShift, display, hours, monday, offset, plan, shiftName, weekdays, type Day, type Shift } from './pattern'
+import { asShift, clock, display, hours, monday, offset, plan, shiftName, weekdays, type Day, type Shift } from './pattern'
 
 type Site={id:string,name:string,time_zone:string,open_minutes:number}
 type Change=Day & {author:string,review:boolean,ownerOnly:boolean,reason:string|null}
@@ -130,84 +130,137 @@ function Planner({team,first,mutate,picked,target,busy,markDirty}:{
   </form>
 }
 
-function CaptainShift({team,target,picked,busy,mutate,markDirty,first}:{
-  team:Team,target:Target,picked?:Change,busy:boolean,mutate:Mutate,markDirty:()=>void,first:string
+type Entry=ReturnType<typeof plan>[number]
+type Edits=Record<string,Entry>
+
+function CaptainShift({team,target,picked,pending,first,apply,close,zone}:{
+  team:Team,target:Target,picked?:Change,pending:Edits,first:string,zone:string,
+  apply:(entries:Entry[])=>void,close:()=>void
 }) {
+  const dialog=useRef<HTMLDialogElement>(null)
+  useLayoutEffect(()=>{
+    const sheet=dialog.current!
+    sheet.showModal()
+    return ()=>sheet.close()
+  },[])
   const person=team.staff.find(m=>m.id===target.person)!
-  const [choice,select]=useState<Choice|undefined>(picked?choiceOf(asShift(picked)):undefined)
-  const [reason,write]=useState(picked?.status==='draft'?picked.reason??'':'')
+  const edit=pending[keyOf(target)]
+  const current=edit?choiceOf(edit):picked?choiceOf(asShift(picked)):undefined
+  const [reason,write]=useState(edit?.reason??(picked?.status==='draft'?picked.reason??'':''))
   const start=weekdays.findIndex((_,i)=>offset(first,i)===target.day)
   const [selected,setDays]=useState([start])
-  const slots=choice&&slotsFor(team.templates,person.job,choice)
-  const allowed=(id:Choice)=>person.kinds.includes(id==='night'?'regular':id)
-  const entries=choice&&allowed(choice)&&slots?plan({staff:team.staff,person:person.id,position:'',start:first,weekdays:selected,weeks:1,reason,days:team.days},
-    [{kind:choice==='night'?'regular':choice,sessions:slots}]):[]
-  return <form className="panel account quick" id="atur" onSubmit={e=>{
-    e.preventDefault()
-    if(!entries.length) return
-    if(entries.length>1&&!confirm('Simpan '+entries.length+' draf untuk '+person.name+'?')) return
-    mutate('save_schedule',{entries},person.captain?'Draf tersimpan. Menunggu persetujuan Admin atau Owner.':'Draf tersimpan. Periksa sebelum menerbitkan.',true)
-  }}>
-    <div className="intro"><h2 tabIndex={-1}>{person.name}</h2><span className="season">{person.captain?'Captain':person.position}</span></div>
-    <strong>{display(target.day,{dateStyle:'full'})}</strong>
-    <div className="shift-options" role="group" aria-label="Pilih shift">
-      {(Object.keys(labels) as Choice[]).filter(allowed).map(id=>{
-        const times=slotsFor(team.templates,person.job,id)
-        return <button type="button" key={id} disabled={!times||busy} aria-pressed={choice===id}
-          onClick={()=>{select(id);markDirty()}}>
-          <strong>{labels[id]}</strong>
-          {id!=='off'&&<small>{times?ranges(times):'Belum diatur'}</small>}
-        </button>
-      })}
+  const options=(Object.keys(labels) as Choice[]).filter(id=>person.kinds.includes(id==='night'?'regular':id))
+  const today=localDay(new Date(),zone)
+  const todayOrEarlier=selected.some(i=>offset(first,i)<=today)
+  const reasonInput=useRef<HTMLInputElement>(null)
+  const [missing,setMissing]=useState(false)
+  function choose(choice:Choice,sessions:Shift['sessions']) {
+    const entries=plan({staff:team.staff,person:person.id,position:'',start:first,weekdays:selected,weeks:1,reason,days:team.days},
+      [{kind:choice==='night'?'regular':choice,sessions}])
+    const now=new Date()
+    const started=entries.some(e=>{
+      if(e.day!==today) return e.day<today
+      const published=team.days.find(d=>d.status==='published'&&keyOf(d)===keyOf(e))
+      return (e.sessions[0]?.start??'00:00')<=clock(now.toISOString(),zone)||
+        (published&&(!published.sessions.length||Date.parse(published.sessions[0].start)<=+now))
+    })
+    if(started&&!reason.trim()){
+      setMissing(true)
+      reasonInput.current?.focus()
+      return
+    }
+    if(entries.length>1&&entries.some(e=>e.expected||pending[keyOf(e)])&&!confirm('Ganti '+entries.length+' pilihan untuk '+person.name+'?')) return
+    apply(entries)
+  }
+  return <dialog ref={dialog} className="shift-sheet" aria-labelledby="sheet-person" onCancel={close}>
+    <div className="account">
+      <div className="intro">
+        <div><h2 id="sheet-person">{person.name}</h2>
+          <p className="muted">{display(target.day,{dateStyle:'full'})}</p>
+        </div>
+        <button className="plain" aria-label="Tutup" onClick={close}><X size={21}/></button>
+      </div>
+      {picked&&<p className="muted">{picked.status==='draft'?'Draf':'Terbit'} · {shiftName(picked)} {picked.sessions.map(hours).join(' · ')}</p>}
+      <details className="repeat-days">
+        <summary>Terapkan juga pada hari lain{selected.length>1?' · '+selected.length+' hari':''}</summary>
+        <div className="days">{weekdays.map((name,i)=><button className="weekday" key={i}
+          aria-pressed={selected.includes(i)} disabled={i===start} onClick={()=>
+            setDays(selected.includes(i)?selected.filter(d=>d!==i):[...selected,i])
+          }>{name}<br/>{Number(offset(first,i).slice(-2))}</button>)}</div>
+      </details>
+      {(todayOrEarlier||reason)&&<label>Alasan jika shift sudah mulai atau ada bukti
+        <input ref={reasonInput} maxLength={500} value={reason} onChange={e=>{write(e.target.value);setMissing(false)}}/>
+        {missing&&<span role="alert">Isi alasan, lalu pilih shift kembali.</span>}
+      </label>}
+      <div className="shift-options" role="group" aria-label="Pilih shift">
+        {options.map(id=>{
+          const times=slotsFor(team.templates,person.job,id)
+          return <button key={id} disabled={!times} aria-pressed={current===id} onClick={()=>times&&choose(id,times)}>
+            <strong>{labels[id]}</strong>
+            {id!=='off'&&<small>{times?ranges(times):'Belum diatur'}</small>}
+          </button>
+        })}
+      </div>
+      {options.some(id=>!slotsFor(team.templates,person.job,id))&&<p className="muted">Hubungi Admin bila jam shift belum diatur.</p>}
+      {person.captain&&<p className="muted">Jadwal Captain perlu persetujuan Admin atau Owner.</p>}
+      {edit&&<button className="plain" onClick={()=>apply([])}>Urungkan pilihan</button>}
     </div>
-    {(Object.keys(labels) as Choice[]).some(id=>allowed(id)&&!slotsFor(team.templates,person.job,id))&&<p className="muted">Hubungi Admin bila jam shift belum diatur.</p>}
-    <details><summary>Terapkan juga pada hari lain{selected.length>1?' · '+selected.length+' hari':''}</summary>
-      <div className="actions">{weekdays.map((name,i)=><button className="weekday" type="button" key={i}
-        aria-pressed={selected.includes(i)} disabled={i===start} onClick={()=>{
-          markDirty()
-          setDays(selected.includes(i)?selected.filter(d=>d!==i):[...selected,i])
-        }}>{name} {Number(offset(first,i).slice(-2))}</button>)}</div>
-    </details>
-    <label>Alasan bila shift sudah mulai atau ada bukti<input maxLength={500} value={reason} onChange={e=>{write(e.target.value);markDirty()}}/></label>
-    <button className="primary" disabled={busy||!entries.length}>{person.captain?'Ajukan jadwal':'Simpan draf'}</button>
-  </form>
+  </dialog>
 }
 
-function Board({team,first,zone,heads,edit,busy}:{
-  team:Team,first:string,zone:string,heads:Map<string,Change>,edit:(d:Target)=>void,busy:boolean
+function Board({team,first,zone,heads,edit,busy,edits,reload}:{
+  team:Team,first:string,zone:string,heads:Map<string,Change>,edit:(d:Target)=>void,busy:boolean,edits?:Edits,reload:()=>void
 }) {
   const today=localDay(new Date(),zone)
   const [current,select]=useState(monday(today)===first?today:first)
   const [filter,setFilter]=useState('')
+  const staff=team.staff.filter(p=>!filter||filter===p.position)
   const dates=weekdays.map((_,i)=>offset(first,i))
-  return <section className="panel calendar board" aria-label="Jadwal per orang">
+  return <section className={edits?"panel calendar board weekly":"panel calendar board"} aria-label="Jadwal per orang">
     <div className="intro">
-      <h2>{display(current,{weekday:'long',day:'numeric',month:'long'})}</h2>
+      <h2>{edits?staff.length+' karyawan':display(current,{weekday:'long',day:'numeric',month:'long'})}</h2>
+      {edits&&<button className="plain" aria-label="Muat ulang" onClick={reload} disabled={busy}><RefreshCw size={17}/></button>}
       <select aria-label="Saring tim" value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="">Semua jabatan</option>
         {[...new Set(team.staff.map(p=>p.position))].map(p=><option key={p}>{p}</option>)}
       </select>
     </div>
+    {edits&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
     <div className="days">
-      {dates.map((day,i)=><button key={day} aria-pressed={day===current} aria-current={day===today?'date':undefined}
+      {dates.map((day,i)=>edits?<div key={day} aria-current={day===today?'date':undefined}>
+        {weekdays[i]}<strong>{Number(day.slice(-2))}</strong>
+      </div>:<button key={day} aria-pressed={day===current} aria-current={day===today?'date':undefined}
         aria-label={display(day,{dateStyle:'full'})} onClick={()=>select(day)}>
         {weekdays[i]}<strong>{Number(day.slice(-2))}</strong>
       </button>)}
     </div>
+    {edits&&<div className="week-key">
+      {Object.keys(edits).length>0&&<span data-status="Belum disimpan">Belum disimpan</span>}
+      {team.days.some(d=>d.status==='draft'&&!d.review)&&<span data-status="Draf">Draf</span>}
+      {team.days.some(d=>d.status==='draft'&&d.review)&&<span data-status="Perlu persetujuan">Menunggu persetujuan</span>}
+      {team.days.some(d=>d.status==='published')&&<span data-status="Terbit">Terbit</span>}
+    </div>}
     {!team.staff.length&&<p>Belum ada anggota tim pada pekan ini.</p>}
-    {team.staff.filter(p=>!filter||filter===p.position).map(p=><div className="member" key={p.id}>
+    {staff.map(p=><div className="member" key={p.id}>
       <div className="staff-name"><span aria-hidden>{p.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</span>
         <div><strong>{p.name}</strong><small>{p.captain?'Captain':p.position}</small></div>
+        {edits&&<small className="week-count">{dates.filter(day=>{
+          const key=keyOf({person:p.id,day})
+          return edits[key]||heads.has(key)
+        }).length}/7 hari</small>}
       </div>
       {dates.map(day=>{
         const target={person:p.id,day}
         const d=heads.get(keyOf(target))
-        const name=d?shiftName(d).replace('Shift ','').replace('Hari ',''):'+ Atur'
-        const state=d?.status==='draft'?d.review?'Perlu persetujuan':'Draf':d?'Terbit':''
+        const entry=edits?.[keyOf(target)]
+        const name=entry?labels[choiceOf(entry)]:d?shiftName(d).replace('Shift ','').replace('Hari ',''):'+ Atur'
+        const shift=entry??d
+        const state=entry?'Belum disimpan':d?.status==='draft'?d.review?'Perlu persetujuan':'Draf':d?'Terbit':''
         return <button key={day} className="team-cell" data-current={current===day} disabled={busy}
-          data-shift={d?.kind==='regular'?d.sessions[0]?.theme:d?.kind}
+          data-shift={shift?.kind==='regular'?shift.sessions[0]?.theme:shift?.kind}
+          data-status={edits?state:undefined}
           aria-label={[p.name,display(day),name,state].join(' ')} onClick={()=>edit(target)}>
-          {name}{d&&<small>{state}</small>}
+          {edits?(entry||d?name.replace('Split shift','Split'):'+'):<>{name}{d&&<small>{state}</small>}</>}
         </button>
       })}
     </div>)}
@@ -224,8 +277,29 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const [failed,setFailed]=useState(false)
   const [version,update]=useState(0)
   const [picked,setPicked]=useState<Target>()
+  const [edits,setEdits]=useState<Edits>({})
+  const changes=Object.values(edits)
+  const pending=changes.length>0
+  const [refreshing,setRefreshing]=useState(false)
+  useEffect(()=>{
+    if(!pending) return
+    const warn=(e:BeforeUnloadEvent)=>{if(dirty.current!==null) e.preventDefault()}
+    function leave(e:MouseEvent) {
+      if(!e.ctrlKey&&!e.metaKey&&e.target instanceof Element&&e.target.closest('a[href]')&&!discardChanges()){
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('beforeunload',warn)
+    document.addEventListener('click',leave,true)
+    return ()=>{
+      window.removeEventListener('beforeunload',warn)
+      document.removeEventListener('click',leave,true)
+    }
+  },[pending,discardChanges,dirty])
   const [notice,setNotice]=useState('')
-  const {busy,error,run}=useAction()
+  const {busy:sending,error,run}=useAction()
+  const busy=sending||refreshing
   const reload=()=>update(v=>v+1)
   const feedback=useRef<HTMLParagraphElement>(null)
   useEffect(()=>{
@@ -239,8 +313,10 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     client.rpc('team_schedule',{site:site.id,first_day:first}).then(({data,error})=>{
       if (cancelled) return
       setFailed(!!error)
+      setRefreshing(false)
       if(error) { setTeam(undefined); return }
       if(dirty.current!==revisionOf(data)&&!discardChanges()) return
+      if(!admin&&dirty.current===null) setEdits({})
       setTeam(data)
     })
     return ()=>{cancelled=true}
@@ -252,11 +328,13 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       const {error}=await client.rpc(name,{site:site.id,...args})
       if (error) throw error.code==='P0001'?error.message:error.code==='42501'?
         'Periksa kembali hak akses. Revisi harus disetujui pengelola lain.':'Periksa data dan koneksi lalu coba lagi.'
+      if(!admin) setRefreshing(true)
       setNotice(message)
       requestAnimationFrame(()=>document.getElementById('jadwal-actions')?.scrollIntoView({block:'start'}))
       if(name==='set_open_minutes') refresh()
       if(saved) {
         dirty.current=null
+        setEdits({})
         setPicked(undefined)
       }
       reload()
@@ -272,12 +350,15 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   if(settings) return team.production?<p className="panel">DAPUR Produksi · Full 08.30–15.30 atau Libur.</p>:
     <ShiftHours site={site.id} templates={team.templates} members={team.staff} session={session} reload={reload}/>
   const editorKey=(picked?keyOf(picked):'new')+'|'+revision
+  const last=offset(first,6)
+  const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
   const published=team.days.filter(d=>d.status==='published')
   const ready=team.days.filter(d=>d.status==='draft'&&!d.review)
   const decide=(days:Change[],approve=true)=>mutate('publish_schedule',{first_day:first,drafts:days.map(d=>d.id),approve},
     approve?'Jadwal terbit.':'Draf dibatalkan.')
   const name=(id:string)=>team.staff.find(p=>p.id===id)?.name??'Anggota tim'
   function edit(d:Target) {
+    if(!admin) {setPicked(d);return}
     if((!picked||keyOf(picked)!==keyOf(d))&&!discardChanges()) return
     setPicked(d)
     requestAnimationFrame(()=>{
@@ -288,8 +369,8 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
 
   return <>
     <div className="actions" id="jadwal-actions">
-      {!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
-      {!!published.length&&<button className="plain" disabled={busy} onClick={()=>{
+      {!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
+      {!pending&&!!published.length&&<button className="plain" disabled={busy} onClick={()=>{
         const eligible=published.filter(d=>team.staff.find(p=>p.id===d.person)?.kinds.includes(d.kind))
         if(!eligible.length) {setNotice('Tidak ada jadwal yang sesuai dengan izin shift saat ini.');return}
         if(eligible.length!==published.length&&!confirm((published.length-eligible.length)+' jadwal tidak sesuai izin shift saat ini. Salin '+eligible.length+' jadwal lainnya?')) return
@@ -302,42 +383,63 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
         if(entries.some(e=>!e.sessions)) {setNotice('Ada jam shift yang belum diatur. Hubungi Admin.');return}
         mutate('save_schedule',{entries},'Jadwal terbit disalin ke draf pekan depan.')
       }}><Copy size={16}/>Salin ke pekan depan</button>}
-      <button className="plain" disabled={busy} onClick={reload}><RefreshCw size={16}/>Muat ulang</button>
+      {admin&&<button className="plain" disabled={busy} onClick={reload}><RefreshCw size={16}/>Muat ulang</button>}
     </div>
-    {team.requests.length>0&&<section className="panel account"><h2>Menunggu jadwal</h2>
-      {team.requests.map(q=><p key={q.person+q.day}>{q.name} · {display(q.day,{dateStyle:'long'})}</p>)}
+    {requests.length>0&&<section className="panel account"><h2>Menunggu jadwal</h2>
+      {requests.map(q=><p key={q.person+q.day}>{q.name} · {display(q.day,{dateStyle:'long'})}</p>)}
     </section>}
     {(notice||error)&&<p ref={feedback} tabIndex={-1} className="feedback" role={error?'alert':'status'}>{error||notice}</p>}
     {team.declined.map(d=><p className="panel" key={d.day+d.person}>Ditolak · {name(d.person)} · {display(d.day)} — {d.note}</p>)}
-    <Board team={team} first={first} zone={site.time_zone} heads={heads} edit={edit} busy={busy}/>
-    <div className="roster-grid">
-      {admin?<Planner key={editorKey} team={team} first={first} picked={latest} target={picked} busy={busy} mutate={mutate} markDirty={()=>{dirty.current=revision}}/>:
-        picked&&team.staff.some(m=>m.id===picked.person)?
-        <CaptainShift key={editorKey} team={team} first={first} target={picked} picked={latest}
-          busy={busy} mutate={mutate} markDirty={()=>{dirty.current=revision}}/>:
-        <p className="muted">Pilih tanggal lalu ketuk shift di baris anggota tim.</p>}
-      <section className="panel account">
-        <h2>Pekan ini · {team.staff.length} orang</h2>
-        {!team.days.length&&<p className="muted">Belum ada draf atau jadwal terbit.</p>}
-        {team.days.map(d=>{
-          const draft=d.status==='draft'
-          return <article className="shift" key={d.id}>
-            <div className="intro">
-              <strong>{display(d.day,{weekday:'short',day:'numeric',month:'short'})} · {name(d.person)}</strong>
-              <span className="season">{draft?d.review?'Perlu persetujuan':'Draf':'Terbit'} · v{d.version}</span>
-            </div>
-            <p>{shiftName(d)} {d.sessions.map(hours).join(' · ')}</p>
-            {d.reason&&<p className="muted">{d.reason}</p>}
-            <div className="actions">
-              {heads.get(keyOf(d))===d&&
-                <button className="plain" onClick={()=>edit(d)}><Pencil size={15}/>Atur</button>}
-              {draft&&!d.review&&<button className="plain" disabled={busy} onClick={()=>decide([d])}>Terbitkan shift</button>}
-              {draft&&d.review&&admin&&<a href="/jadwal/persetujuan">Tinjau pengajuan</a>}
-              {draft&&((admin&&!d.review)||d.author===account.id)&&<button className="plain" disabled={busy} onClick={()=>decide([d],false)}>Batalkan draf</button>}
-            </div>
-          </article>
-        })}
-      </section>
+    <Board team={team} first={first} zone={site.time_zone} heads={heads} edit={edit} busy={busy} edits={admin?undefined:edits} reload={()=>{
+      if(pending&&!discardChanges()) return
+      if(pending) {setEdits({});setPicked(undefined)}
+      setRefreshing(true)
+      reload()
+    }}/>
+    {!admin&&picked&&team.staff.some(m=>m.id===picked.person)&&
+      <CaptainShift key={editorKey} team={team} first={first} zone={site.time_zone} target={picked}
+        picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entries=>{
+          const next={...edits}
+          if(!entries.length) delete next[keyOf(picked)]
+          for(const entry of entries) next[keyOf(entry)]=entry
+          dirty.current=Object.keys(next).length?revision:null
+          setEdits(next)
+          setNotice('')
+          setPicked(undefined)
+        }}/>}
+    {pending&&<div className="week-save">
+      <button className="primary" disabled={busy} onClick={()=>mutate('save_schedule',{entries:changes},
+        changes.length+' draf tersimpan. Periksa status sebelum menerbitkan.',true)}>
+        {changes.every(e=>team.staff.some(p=>p.id===e.person&&p.captain))?'Ajukan jadwal':'Simpan draf'} · {changes.length}
+      </button>
+    </div>}
+    <div className={admin?'roster-grid':'week-details'}>
+      {admin&&<Planner key={editorKey} team={team} first={first} picked={latest} target={picked} busy={busy} mutate={mutate} markDirty={()=>{dirty.current=revision}}/>}
+      <details open={admin||undefined}>
+        <summary hidden={admin}>Rincian jadwal · {team.days.length}</summary>
+        <section className="panel account">
+          <h2>Pekan ini · {team.staff.length} orang</h2>
+          {!team.days.length&&<p className="muted">Belum ada draf atau jadwal terbit.</p>}
+          {team.days.map(d=>{
+            const draft=d.status==='draft'
+            return <article className="shift" key={d.id}>
+              <div className="intro">
+                <strong>{display(d.day,{weekday:'short',day:'numeric',month:'short'})} · {name(d.person)}</strong>
+                <span className="season">{draft?d.review?'Perlu persetujuan':'Draf':'Terbit'} · v{d.version}</span>
+              </div>
+              <p>{shiftName(d)} {d.sessions.map(hours).join(' · ')}</p>
+              {d.reason&&<p className="muted">{d.reason}</p>}
+              <div className="actions">
+                {heads.get(keyOf(d))===d&&
+                  <button className="plain" disabled={busy} onClick={()=>edit(d)}><Pencil size={15}/>Atur</button>}
+                {draft&&!d.review&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d])}>Terbitkan shift</button>}
+                {draft&&d.review&&admin&&<a href="/jadwal/persetujuan">Tinjau pengajuan</a>}
+                {draft&&((admin&&!d.review)||d.author===account.id)&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d],false)}>Batalkan draf</button>}
+              </div>
+            </article>
+          })}
+        </section>
+      </details>
     </div>
     {admin&&!team.production&&team.staff.some(p=>p.captain)&&<section className="panel account">
       <h2>Izin Split · {site.name}</h2>
@@ -389,30 +491,35 @@ export function Roster(session:Props & {settings?:boolean}) {
     const next=day??monday(localDay(new Date(),site?.time_zone??account.time_zone))
     if(next!==first&&discardChanges()) select(day)
   }
-  return <div className="account roster">
+  const captain=account.role==='captain'
+  return <div className={captain?'account roster captain-week':'account roster'}>
     <div className="intro"><h1>{settings?'Jam shift':'Jadwal tim'}</h1>
+      {captain&&site&&sites.length===1&&<span className="season">{site.name}</span>}
       {account.role!=='captain'&&<div className="actions">
         {settings?<a href="/jadwal/tim">Jadwal tim</a>:<a href="/jadwal/jam">Jam shift</a>}
         <a href="/jadwal/persetujuan">Persetujuan jadwal</a>
       </div>}
     </div>
     {failed?<button className="plain" onClick={refresh}>Outlet belum termuat · Coba lagi</button>:site&&<>
-      <section className="panel account">
+      <section className="panel account week-controls">
         <div className="slot">
-          <label>Outlet<select value={site.id} onChange={e=>{if(discardChanges()){setSite(e.target.value);select(undefined)}}}>
+          {(!captain||sites.length>1)&&<label>Outlet<select value={site.id} onChange={e=>{if(discardChanges()){setSite(e.target.value);select(undefined)}}}>
             {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-          </select></label>
-          {!settings&&<label>Tanggal dalam pekan<input type="date" value={first} onChange={e=>{if(e.target.value)move(monday(e.target.value))}}/></label>}
+          </select></label>}
+          {!settings&&!captain&&<label>Tanggal dalam pekan<input type="date" value={first} onChange={e=>{if(e.target.value)move(monday(e.target.value))}}/></label>}
         </div>
         {!settings&&<div className="intro">
-          <h2>{display(first)} – {display(offset(first,6),{dateStyle:'long'})}</h2>
+          {captain?<label className="week-date">
+            <CalendarDays size={16} aria-hidden/>{first.slice(0,7)===offset(first,6).slice(0,7)?Number(first.slice(-2)):display(first)}–{display(offset(first,6),{dateStyle:'medium'})}
+            <input aria-label="Tanggal dalam pekan" type="date" value={first} onChange={e=>{if(e.target.value)move(monday(e.target.value))}}/>
+          </label>:<h2>{display(first)} – {display(offset(first,6),{dateStyle:'long'})}</h2>}
           <div className="actions">
             <button className="plain" aria-label="Pekan sebelumnya" onClick={()=>move(offset(first,-7))}><ChevronLeft/></button>
             <button className="plain" onClick={()=>move(undefined)}>Pekan ini</button>
             <button className="plain" aria-label="Pekan berikutnya" onClick={()=>move(offset(first,7))}><ChevronRight/></button>
           </div>
         </div>}
-        <p className="muted">Waktu lokal · {site.time_zone}</p>
+        {!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
       </section>
       <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first} site={site} session={session} first={first} refresh={refresh}/>
     </>}
