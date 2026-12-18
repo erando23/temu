@@ -62,3 +62,53 @@
   .check-row > summary { gap: .35rem }
   .local-time { grid-template-columns: minmax(0,1fr) }
 }
+
+.recap .week-controls .recap-site,.recap-search,.recap-tabs,.recap-metrics,.recap-days,.recap-line {
+  display: grid; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums;
+}
+.recap .week-controls .recap-site { grid-template-columns: auto minmax(0,1fr); gap: .65rem }
+.recap .recap-site select { margin: 0; padding: .45rem; border-color: var(--line) }
+.recap-tabs { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.recap .recap-tabs button { min-height: 40px; border-color: var(--line); padding: .45rem }
+.recap .recap-list { gap: .55rem }
+.recap .recap-list .muted { font-size: .78rem }
+.recap-metrics { grid-template-columns: repeat(4,minmax(0,1fr)) }
+.recap [data-kind=present] { --tile: #e1f3e8; --tone: #105b43 }
+.recap [data-kind=late] { --tile: #ffeed7; --tone: #8b4210 }
+.recap [data-kind=missing] { --tile: #fce7e6; --tone: #922a2c }
+.recap [data-kind=review] { --tile: #efe9ff; --tone: #60359f }
+.recap [data-kind=pending] { --tile: #e9eff6; --tone: #48617d }
+.recap-metrics button,.recap-days button,.recap-line b {
+  background: var(--tile,var(--canvas)); color: var(--tone,var(--muted)); border-radius: 10px;
+  text-align: center; font-size: .78rem; font-weight: 700; padding: .4rem .15rem; border: 0;
+}
+.recap-metrics svg { vertical-align: -.13rem }
+.recap-metrics strong { display: block; font-size: 1.15rem }
+.recap-metrics [aria-pressed=true] { box-shadow: inset 0 0 0 2px currentColor }
+.recap-search { grid-template-columns: minmax(0,1fr) 44px }
+.recap .recap-search input[type=search] { margin: 0; min-height: 44px; border-color: var(--line); padding: .55rem .75rem }
+.recap-search button { background: var(--surface); border-radius: 12px; border: 1px solid var(--line) }
+.recap .recap-panel { padding: .7rem; font-size: .88rem }
+.recap-panel .intro small { color: var(--muted) }
+.recap-days { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px }
+.recap-header { position: sticky; top: 0; padding-block: .45rem; background: var(--surface); z-index: 1; font-size: .75rem; text-align: center; color: var(--muted); font-weight: 700 }
+.recap-header b { display: block; font-size: .93rem; color: var(--ink) }
+.recap-header [aria-current=date] { background: var(--soft); border-radius: 10px }
+.recap-employee { border-top: 1px solid var(--line); padding-block: .4rem }
+.recap-employee .intro { margin-bottom: .4rem }
+.recap-days button { position: relative; display: grid; place-items: center; min-height: 46px; padding: .2rem 0; scroll-margin-block: 5rem 7rem }
+.recap-days small { font-size: .68rem; letter-spacing: -.035em }
+.recap-days sup { position: absolute; top: .1rem; right: .25rem }
+.recap-line { grid-template-columns: minmax(0,1fr) repeat(3,minmax(2.45rem,12%)) minmax(3rem,13%) 1rem; gap: .28rem; width: 100% }
+.recap-line.recap-header { white-space: nowrap }
+.recap-line > :first-child { text-align: left }
+button.recap-line { border: 0; padding: .15rem 0; background: none; min-height: 44px; scroll-margin-top: 4rem }
+.recap-line[aria-expanded=true] svg { transform: rotate(180deg) }
+.recap-employee .recap-header { position: static }
+@media(max-width:375px) {
+  .recap .recap-panel { padding: .45rem; font-size: .82rem }
+  .recap .recap-line { gap: .12rem; grid-template-columns: minmax(0,1fr) repeat(3,2.3rem) 2.85rem .95rem }
+  .recap .recap-header { font-size: .69rem }
+  .recap-metrics button { font-size: .72rem }
+  .recap-days small { font-size: .63rem }
+}

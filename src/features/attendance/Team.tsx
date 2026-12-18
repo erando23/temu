@@ -22,9 +22,9 @@ export function summary(receipts:Receipt[],sessions:Session[]) {
   return {people:new Set(covered.map(s=>s.employeeId)).size,sessions:covered.length}
 }
 
-export function Team({account,client,now,initialDate}:Props & {now:Date,initialDate?:string}) {
+export function Team({account,client,now,initialDate,outlet}:Props & {now:Date,initialDate?:string,outlet?:string|null}) {
   const [sites,setSites]=useState<Site[]>([])
-  const [selected,select]=useState(account.outlet_id)
+  const [selected,select]=useState(account.role==='captain'?account.outlet_id:outlet||account.outlet_id)
   const [date,choose]=useState(initialDate??'')
   const site=sites.find(o=>o.id===selected)??{id:account.outlet_id,name:account.outlet,time_zone:account.time_zone}
   const today=localDay(now,site.time_zone)
@@ -36,6 +36,7 @@ export function Team({account,client,now,initialDate}:Props & {now:Date,initialD
   return <section className="panel team monitor">
     <div className="intro">
       <h1>Kehadiran tim</h1>
+      {account.role!=='captain'&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Rekap absensi</a>}
       {sites.length?<label>Outlet<select value={site.id} onChange={e=>select(e.target.value)}>
         {sites.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
       </select></label>:<strong className="muted">{site.name}</strong>}
@@ -47,7 +48,7 @@ export function Team({account,client,now,initialDate}:Props & {now:Date,initialD
       <button className="plain" disabled={day===today&&!date} onClick={()=>choose('')}>Hari ini</button>
     </div>
     <BoardView key={site.id+day} client={client} account={account} site={site} day={day}/>
-    <a href={'/profil/rekonsiliasi?outlet='+site.id+'&bulan='+day.slice(0,7)+'&tanggal='+day}>Tinjau dan koreksi jam</a>
+    {account.role==='captain'&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Tinjau dan koreksi jam</a>}
   </section>
 }
 

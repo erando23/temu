@@ -25,6 +25,9 @@ test('tautan direktori sesuai peran', () => {
   expect(render('employee')).not.toContain('/profil/tim')
   expect(render('employee','/',true)).not.toContain('/jadwal/tim')
   expect(render('captain')).not.toContain('/profil/tim')
+  for (const role of ['owner','admin']) expect(render(role)).toContain('/profil/rekonsiliasi')
+  for (const role of ['employee','captain']) expect(render(role)).not.toContain('Rekap absensi')
+  expect(render('employee','/profil/rekonsiliasi')).toContain('Akses dibatasi')
   expect(render('captain','/jadwal')).toContain('/jadwal/tim')
   for (const path of ['/jadwal/jam','/jadwal/persetujuan']) {
     expect(render('admin')).toContain(path)

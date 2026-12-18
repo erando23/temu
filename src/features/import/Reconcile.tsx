@@ -15,20 +15,15 @@ const labels={verified:'Terverifikasi',pending:'Belum dimulai',review:'Perlu dip
 
 export default function Reconcile({client,account,url,today,initialDate}:Props&{url:URL,today:string,initialDate?:string}) {
   const personal=url.pathname==='/jadwal/riwayat'
-  const [sites,setSites]=useState<{id:string,name:string}[]>([])
   const daily=!personal&&account.role==='captain'
   const [date,setDate]=useState(initialDate??today)
   const requested=url.searchParams.get('bulan')??''
   const [period,choose]=useState(/^20\d\d-(0[1-9]|1[0-2])$/.test(requested)?requested:today.slice(0,7))
   const month=daily?date.slice(0,7):period
-  const [site,select]=useState(personal?null:account.role==='captain'?account.outlet_id:url.searchParams.get('outlet')||account.outlet_id)
+  const site=personal?null:account.outlet_id
   const [data,setData]=useState<Month|null>()
   const [version,update]=useState(0)
   function reload(){update(v=>v+1)}
-  useEffect(()=>{
-    if (!personal && account.role!=='captain') void client.from('outlets').select('id,name').order('name')
-      .then(({data})=>setSites(data??[]))
-  },[account.role,personal,client])
   useEffect(()=>{
     let live=true
     setData(undefined)
@@ -42,9 +37,7 @@ export default function Reconcile({client,account,url,today,initialDate}:Props&{
     <a href={personal?'/jadwal':'/profil/kehadiran'+(daily?'?tanggal='+date:'')}>← {personal?'Jadwal saya':'Kehadiran tim'}</a>
     <h1>{personal?'Riwayat hadir':'Tinjau kehadiran'}</h1>
     <section className="panel team account monitor">
-      {!personal&&(sites.length?<label>Outlet<select value={site??''} onChange={e=>select(e.target.value)}>
-        {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
-      </select></label>:<strong>{account.outlet}</strong>)}
+      {!personal&&<strong>{account.outlet}</strong>}
       {daily?<label>Tanggal kerja<input type="date" value={date} onChange={e=>setDate(e.target.value||today)}/></label>:
       <label>Bulan kerja<input type="month" value={month} onChange={e=>{if(e.target.value)choose(e.target.value)}}/></label>}
       <button className="plain" onClick={reload}>Perbarui</button>
@@ -55,11 +48,11 @@ export default function Reconcile({client,account,url,today,initialDate}:Props&{
   </>
 }
 
-function Compare({row:s,role,now,client,reload}:Pick<Props,'client'|'reload'>&{row:Row,role:string,now:string}) {
+export function Compare({row:s,role,now,client,reload}:Pick<Props,'client'|'reload'>&{row:Row,role:string,now:string}) {
   const {busy,error,run}=useAction()
   const proposal=s.proposals.at(-1)
   const pending=proposal?.approved===null
-  const local=(instant:string)=>new Date(instant).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium',timeZone:s.zone})
+  const local=(instant:string)=>new Date(instant).toLocaleString('id-ID',{dateStyle:'medium',timeStyle:'medium',timeZone:s.zone,hourCycle:'h23'})
   function submit(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const fields=new FormData(e.currentTarget)

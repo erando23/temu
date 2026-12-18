@@ -2,7 +2,7 @@ import { TimeField } from '../schedule/TimeField'
 import { ReviewAccount } from '../account/Profile'
 import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { CalendarDays, Clock3, ClipboardCheck, KeyRound, QrCode, Store, UserRoundPlus, UsersRound } from 'lucide-react'
+import { CalendarCheck, CalendarDays, Clock3, ClipboardCheck, KeyRound, QrCode, Store, UserRoundPlus, UsersRound } from 'lucide-react'
 import { Roles, type Permission } from '../access/Roles'
 import { loginEmail } from '../../../supabase/functions/_shared/phone'
 import type { DateKey, Id } from '../../../supabase/functions/_shared/types'
@@ -37,6 +37,7 @@ export function Directory({client,role,canReadRoster}: Props) {
   if (!url) return <section className="panel team-links">
     <h2><UsersRound size={21} aria-hidden/> Tim</h2>
     {(manager || role==='captain')&&<a href="/profil/kehadiran">{role==='owner'&&<QrCode aria-hidden/>}Kehadiran tim</a>}
+    {manager&&<a href="/profil/rekonsiliasi">{role==='owner'&&<CalendarCheck aria-hidden/>}Rekap absensi</a>}
     <a href={root}>{role==='owner' && <UsersRound aria-hidden/>}Karyawan</a>
     {(manager || role==='captain')&&<a href="/jadwal/tim">{role==='owner'&&<CalendarDays aria-hidden/>}Jadwal tim</a>}
     {manager && <><a href={root + '/baru'}>{role==='owner' && <UserRoundPlus aria-hidden/>}Akun baru</a><a href={root + '/outlet'}>{role==='owner' && <Store aria-hidden/>}Outlet</a></>}

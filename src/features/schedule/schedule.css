@@ -180,7 +180,7 @@
 }
 .week-date { position: relative; display: flex; align-items: center; gap: .35rem; min-height: 44px }
 .week-date:focus-within { outline: 3px solid #e88524; border-radius: 8px }
-.captain-week .week-date input[type=date] { position: absolute; inset: 0; opacity: 0; margin: 0; height: 100%; cursor: pointer }
+.captain-week .week-date input:is([type=date],[type=month]) { position: absolute; inset: 0; opacity: 0; margin: 0; height: 100%; cursor: pointer }
 .week-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; cursor: pointer }
 
 .approval-tabs { display: grid; grid-template-columns: 1fr .8fr 1.55fr; gap: .3rem }

@@ -9,6 +9,7 @@ import { Install } from './Install'
 export const OutletScreen=lazy(()=>import('../features/attendance/OutletScreen').then(m=>({default:m.OutletScreen})))
 const Rules=lazy(()=>import('../features/attendance/OutletScreen').then(m=>({default:m.Rules})))
 const Team=lazy(()=>import('../features/attendance/Team').then(m=>({default:m.Team})))
+const Recap=lazy(()=>import('../features/attendance/Recap'))
 const Reconcile=lazy(()=>import('../features/import/Reconcile'))
 const Approvals=lazy(()=>import('../features/schedule/Approvals').then(m=>({default:m.Approvals})))
 const Roster=lazy(()=>import('../features/schedule/Roster').then(m=>({default:m.Roster})))
@@ -47,10 +48,12 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
       </>
     case '/jadwal/riwayat':
     case '/profil/rekonsiliasi':
+      if(url.pathname==='/profil/rekonsiliasi'&&['owner','admin'].includes(session.account.role))
+        return <Suspense fallback={<p>Memuat rekap…</p>}><Recap {...session} url={url} initialDate={initialDate}/></Suspense>
       return (url.pathname==='/jadwal/riwayat'?!owner:manages)?
         <Suspense fallback={<p>Memuat bukti…</p>}><Reconcile {...session} url={url} today={today} initialDate={initialDate}/></Suspense>:<h1>Akses dibatasi</h1>
     case '/profil/kehadiran':
-      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialDate={initialDate}/></Suspense> : <h1>Akses dibatasi</h1>
+      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialDate={initialDate} outlet={url.searchParams.get('outlet')}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil/aturan-absensi':
       return ['owner','admin'].includes(session.account.role)?
         <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client}/></Suspense>:<h1>Akses dibatasi</h1>
