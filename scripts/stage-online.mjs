@@ -4,7 +4,14 @@ import {mkdirSync, readFileSync, writeFileSync, readdirSync} from 'node:fs'
 import {join} from 'node:path'
 import {build} from 'vite'
 
-const site='.superpowers/online/site'
+// The Git integration detects api/*.mjs before the build. Each wrapper imports
+// the corresponding generated handler. The isolated CLI package stays standalone.
+const gitBuild=process.argv.includes('--git')
+const site=gitBuild?'.temu-build':'.superpowers/online/site'
+if(gitBuild){
+  process.env.VITE_SUPABASE_URL=process.env.SUPABASE_URL??''
+  process.env.VITE_SUPABASE_KEY=process.env.SUPABASE_PUBLISHABLE_KEY??''
+}
 const url=process.env.VITE_SUPABASE_URL
 const key=process.env.VITE_SUPABASE_KEY
 if(!/^https:\/\/[a-z0-9]{20}\.supabase\.co$/.test(url)||!key?.startsWith('sb_publishable_'))throw Error('Proyek online dan kunci publik wajib tersedia.')
@@ -32,14 +39,18 @@ export default {fetch:request=>serveHandler(request)}
 `
  writeFileSync(join(api,action+'.mjs'),bridge+stripTypeScriptTypes(handler))
 }
-const paths=['masuk','hari-ini','aktivasi','pemulihan','jadwal','profil','layar-qr']
-writeFileSync(join(site,'vercel.json'),JSON.stringify({
- framework:null,regions:['sin1'],
- rewrites:[{source:'/cek-hp',destination:'/cek-hp.html'},
-  ...paths.map(path=>({source:'/'+path+'/:rest*',destination:'/index.html'}))],
- headers:[{source:'/(.*)',headers:[
-  {key:'X-Content-Type-Options',value:'nosniff'},{key:'X-Frame-Options',value:'DENY'},
-  {key:'Permissions-Policy',value:'camera=(self), geolocation=(self), microphone=()'},
-  {key:'Referrer-Policy',value:'no-referrer'}
- ]},{source:'/sw.js',headers:[{key:'Cache-Control',value:'no-cache'}]}]
-},null,2))
+const config=JSON.parse(readFileSync('vercel.json','utf8'))
+if(gitBuild){
+  if(config.outputDirectory!==site+'/public')throw Error('Direktori build tidak sesuai.')
+  for(const name of readdirSync('api')){
+    if(!actions.some(action=>name===action+'.mjs'))throw Error('Endpoint tak dikenal.')
+  }
+  for(const action of actions){
+    const {default:handler}=await import('../api/'+action+'.mjs')
+    const result=await handler.fetch(new Request('https://example.org/api/'+action,{method:'POST',body:'{}'}))
+    if(result.status!==(action==='issue-qr'?403:401))throw Error('Periksa akses API '+action)
+  }
+}else{
+  const {framework,regions,rewrites,headers}=config
+  writeFileSync(join(site,'vercel.json'),JSON.stringify({framework,regions,rewrites,headers},null,2))
+}

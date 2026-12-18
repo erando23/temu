@@ -1,0 +1,76 @@
+{
+  "framework": null,
+  "regions": [
+    "sin1"
+  ],
+  "rewrites": [
+    {
+      "source": "/cek-hp",
+      "destination": "/cek-hp.html"
+    },
+    {
+      "source": "/masuk/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/hari-ini/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/aktivasi/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/pemulihan/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/jadwal/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/profil/:rest*",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/layar-qr/:rest*",
+      "destination": "/index.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(self), geolocation=(self), microphone=()"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    }
+  ],
+  "installCommand": "npm ci --include=dev --ignore-scripts --no-audit --no-fund",
+  "buildCommand": "node scripts/stage-online.mjs --git",
+  "outputDirectory": ".temu-build/public",
+  "ignoreCommand": "test -n \"$VERCEL_GIT_COMMIT_REF\" && test \"$VERCEL_GIT_COMMIT_REF\" != main"
+}

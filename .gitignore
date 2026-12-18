@@ -16,3 +16,5 @@ supabase/.temp/
 supabase/.branches/
 supabase/.env*
 !supabase/.env.example
+.temu-build/
+.vercel/
