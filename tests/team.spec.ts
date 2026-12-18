@@ -83,8 +83,10 @@ test('Dashboard Captain memperlihatkan 30 QR berbeda melalui pembaruan otomatis'
   const {captain,admin}=accounts
   await page.addInitScript(s=>localStorage.setItem('temu.session',s),JSON.stringify((await captain.db.auth.getSession()).data.session))
   await page.goto('/')
-  await page.getByRole('link',{name:'Kelola tim'}).click()
-  await page.getByRole('link',{name:'Kehadiran tim'}).click({timeout:8000})
+  await expect(page.getByRole('link',{name:/Kehadiran tim/})).toContainText('0 dari 33 orang hadir')
+  await page.getByRole('link',{name:/Belum absen/}).click()
+  await expect(page.getByRole('button',{name:'Belum 33'})).toHaveAttribute('aria-pressed','true')
+  await expect(page.getByRole('link',{name:'Karyawan'})).toBeVisible()
   await page.getByLabel('Tanggal kerja').fill(day)
   const rows=page.locator('[data-receipt]')
   await expect(page.getByText('Belum ada data',{exact:true})).toHaveCount(33)

@@ -78,9 +78,6 @@
   .board .days::before { content: 'Anggota tim'; align-self: center; font-size: .85rem; font-weight: 700 }
 }
 
-.captain-mode { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); background:var(--line); padding:4px; border-radius:15px; max-width:28rem; width:100% }
-.captain-mode a { text-align:center; font-size:.88rem; text-decoration:none; padding:.7rem .2rem; color:var(--muted); border-radius:12px }
-.captain-mode [aria-current] { background:var(--surface); color:var(--forest); box-shadow:0 2px 5px #1438290d }
 .shift-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.55rem }
 .shift-options button,.template-list button { color:var(--ink); background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:.8rem; min-height:52px; font-size:.91rem }
 .shift-options button { display:grid; align-content:center; text-align:left; gap:.25rem }
@@ -124,7 +121,6 @@
 .roster .quick { scroll-margin-top:1rem }
 @media(max-width:60rem){
   .roster .quick { gap:.7rem }
-  .captain-mode { max-width:none }
 }
 
 .captain-week { gap: .65rem }

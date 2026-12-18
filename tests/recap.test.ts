@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Month } from '../src/features/import/Reconcile'
-import { summarize } from '../src/features/attendance/Recap'
+import { summarize } from '../src/features/attendance/summary'
 
 type Row=Month['sessions'][number]
 const people=[{id:'lina',name:'Lina',position:'Kasir'}]

@@ -1,11 +1,10 @@
-.team-links, .team-links h2, .team-row {
+.team-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: .6rem 1.2rem;
 }
-.team-links h2 { margin-right: auto; gap: .5rem }
-.team-links a, .team > a { padding-block: .65rem }
+.team > a { padding-block: .65rem }
 .team, .team fieldset { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr) }
 .team fieldset { border: none; padding: 0; margin: 0; min-width: 0 }
 .team label { display: block; font-size: .94rem; font-weight: 650 }
@@ -60,3 +59,31 @@
 .employee-card .review details[open] > * + * { margin-top: .6rem }
 .team .password-field input:not([type=checkbox]) { padding-right: 3rem }
 .password-field button.plain { position: absolute; bottom: 1px; right: 1px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0 }
+
+.team.access-page { width:min(100%,38rem); gap:.85rem; justify-self:center }
+.access-page .panel { padding:1rem }
+.access-picker { display:grid; grid-template-columns:minmax(0,1fr) 44px; gap:.6rem; align-items:end }
+.access-picker .plain,.access-count,.access-note,.access-group h2 span { color:var(--forest); background:var(--soft); border-radius:12px }
+.access-picker .plain { min-height:44px }
+.access-note { padding:.8rem; font-size:.86rem; font-weight:600; overflow-wrap:anywhere }
+.access-note svg { vertical-align:middle; margin-right:.25rem }
+.access-group h2 { display:flex; gap:.5rem; align-items:center }
+.access-group h2 span { padding:.2rem .5rem; font-size:.82rem }
+.access-group .muted,.access-form .muted { margin:.35rem 0; font-size:.85rem }
+.access-person,.team .access-toggle { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:.6rem; align-items:center; overflow-wrap:anywhere }
+.access-person { background:transparent; text-align:left; width:100%; border:0; padding:.9rem 0; color:var(--ink); font-size:1rem }
+.access-person:last-child { padding-bottom:.25rem }
+.access-person+.access-person,.access-toggle+.access-toggle { border-top:1px solid var(--line) }
+.access-person small,.access-toggle small { display:block; font-size:.84rem; font-weight:500; color:var(--muted); margin-top:.18rem }
+.access-count { font-weight:700; font-size:.8rem; white-space:nowrap; padding:.35rem .55rem }
+.access-count[data-all=false] { background:var(--canvas); color:var(--muted) }
+.team .access-toggle { grid-template-columns:minmax(0,1fr) 48px; min-height:56px; padding:.55rem 0; cursor:pointer }
+.team .access-toggle input[role=switch] { appearance:none; display:flex; align-items:center; margin:0; padding:3px; background:var(--muted); border:0; border-radius:16px; width:48px; height:28px; cursor:pointer }
+.access-toggle input:before { content:''; width:22px; height:22px; border-radius:50%; background:white }
+.team .access-toggle input:checked { background:var(--forest); justify-content:flex-end }
+.access-form .intro { overflow-wrap:anywhere }
+.access-form .plain { min-width:44px }
+.access-form button:disabled { opacity:.55 }
+.roster-grants summary { color:var(--accent); font-weight:700; cursor:pointer; font-size:.92rem }
+.roster-grants > * + * { margin-top:.9rem }
+@media(forced-colors:active){ .team .access-toggle input[role=switch] { appearance:auto } }

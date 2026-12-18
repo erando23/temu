@@ -2,8 +2,8 @@ import { display } from '../schedule/pattern'
 import { ReviewAccount } from '../account/Profile'
 import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ChevronRight, Eye, EyeOff, Pencil, Search, CalendarCheck, CalendarDays, Clock3, ClipboardCheck, KeyRound, QrCode, UserRoundPlus, UsersRound } from 'lucide-react'
-import { Roles, type Permission } from '../access/Roles'
+import { ChevronRight, Eye, EyeOff, Pencil, Search, UserRoundPlus, UsersRound } from 'lucide-react'
+import { Roles } from '../access/Roles'
 import { loginEmail } from '../../../supabase/functions/_shared/phone'
 import type { DateKey, Id } from '../../../supabase/functions/_shared/types'
 import './directory.css'
@@ -23,7 +23,7 @@ export type Outlet = {
 }
 type Props = {client: SupabaseClient, role: string, canReadRoster?: boolean}
 type Records = {
-  people: Person[], outlets: Outlet[], grants: Permission[], self: Id,
+  people: Person[], outlets: Outlet[], self: Id,
   home:string, pending:{person:string,profile:boolean,device:boolean}[]
   business: {name: string, nik_prefix: string}
 }
@@ -39,24 +39,13 @@ export function Directory({client,role,canReadRoster}: Props) {
   const manager = role === 'owner' || role === 'admin'
   const page = url?.pathname.slice(root.length+1) as keyof typeof titles
   if (!manager && role !== 'captain' && !(role === 'employee' && canReadRoster)) return url ? <h1>Akses dibatasi</h1> : null
-  if (!url) return <section className="panel team-links">
-    <h2><UsersRound size={21} aria-hidden/> Tim</h2>
-    {(manager || role==='captain')&&<a href="/profil/kehadiran">{role==='owner'&&<QrCode aria-hidden/>}Kehadiran tim</a>}
-    {manager&&<a href="/profil/rekonsiliasi">{role==='owner'&&<CalendarCheck aria-hidden/>}Rekap absensi</a>}
-    <a href={root}>{role==='owner' && <UsersRound aria-hidden/>}Karyawan</a>
-    {(manager || role==='captain')&&<a href="/jadwal/tim">{role==='owner'&&<CalendarDays aria-hidden/>}Jadwal tim</a>}
-    {manager && <a href={root + '/baru'}>{role==='owner' && <UserRoundPlus aria-hidden/>}Akun baru</a>}
-    {manager&&<><a href="/jadwal/jam"><Clock3 aria-hidden/>Outlet &amp; jam shift</a>
-      <a href="/jadwal/persetujuan"><ClipboardCheck aria-hidden/>Persetujuan jadwal</a></>}
-    {manager&&<a href="/profil/aturan-absensi">{role==='owner'&&<QrCode aria-hidden/>}Aturan absensi &amp; QR</a>}
-    {role === 'owner' && <a href={root + '/akses'}><KeyRound aria-hidden/>Hak akses</a>}
-  </section>
+  if (!url) return <a className="install-link" href={root}><UsersRound size={18} aria-hidden/>Karyawan<ChevronRight size={18} aria-hidden/></a>
   if ((!manager && page) || (page === 'akses' && role !== 'owner')) return <h1>Akses dibatasi</h1>
   const origin=url.searchParams.get('outlet')??''
   const resigned=url.searchParams.get('resign')==='1'
   const back=origin?'?outlet='+encodeURIComponent(origin)+(resigned?'&resign=1':''):''
   return <>
-    <a href={page ? root+back : '/'}>← {page ? 'Karyawan' : 'Beranda'}</a>
+    <a href={role==='employee'?'/profil':page&&page!=='akses'?root+back:'/'}>← {role==='employee'?'Profil':page&&page!=='akses'?'Karyawan':'Beranda'}</a>
     <h1>{titles[page]}</h1>
     <Team client={client} role={role} page={page} id={url.searchParams.get('id')} origin={origin} resigned={resigned}/>
   </>
@@ -115,7 +104,6 @@ function PeopleList({records,role,initialSite,resigned}:{
 
 function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof titles, id:string|null,origin:string,resigned:boolean}) {
   const [records, setRecords] = useState<Records>()
-  const [version, reload] = useState(0)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [visible,showPassword]=useState(false)
@@ -126,16 +114,15 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const [people, outlets, business, grants, account, inbox] = await Promise.all([
+      const [people, outlets, business, account, inbox] = await Promise.all([
         manager ? client.rpc('directory') : client.from('employees').select('id,name,position,role'),
         client.from('outlets').select('*').order('name'),
         client.from('businesses').select('name,nik_prefix').single(),
-        page==='akses'&&role==='owner' ? client.from('permissions').select('*') : {data:[],error:null},
         client.rpc('my_account').single<{id:Id,role:string,outlet_id:Id}>(),
         manager&&!page?client.rpc('account_inbox'):{data:[]},
       ])
       if (cancelled) return
-      if (people.error || outlets.error || business.error || grants.error || account.error ||
+      if (people.error || outlets.error || business.error || account.error ||
         !outlets.data?.length || account.data?.role !== role) {
         setError('Data tim belum tersedia. Periksa koneksi atau masuk kembali.')
         return
@@ -150,20 +137,22 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
           return
         }
       }
-      setRecords({people:people.data,outlets:outlets.data,business:business.data!,grants:grants.data!,self:account.data.id,
+      setRecords({people:people.data,outlets:outlets.data,business:business.data!,self:account.data.id,
         home:account.data.outlet_id,pending:inbox.data??[]})
     }
     load().catch(() => { if (!cancelled) setError('Gagal memuat tim. Periksa koneksi.') })
     return () => { cancelled = true }
-  }, [client, role, manager, version, page])
+  }, [client, role, manager, page])
 
   if (!records) return error ? <p role="alert">{error}</p> : <p role="status">Memuat tim…</p>
-  const {people, outlets, business, grants, self} = records
+  const {people, outlets, business, self} = records
   const person = people.find(p => p.id === id)
   const current = outlets.find(o => o.id === person?.outlet_id)
   const site = outlets.find(o=>o.id===selected)??outlets.find(o=>o.id===records.home)??outlets[0]
   const editable = person&&canEdit(person,self,role)
   const context='&outlet='+encodeURIComponent(origin||current?.id||site.id)+(resigned?'&resign=1':'')
+  if(page==='akses'&&role==='owner') return <Roles people={people} outlets={outlets} client={client}
+    initialSite={outlets.some(o=>o.id===origin)?origin:records.home}/>
   if(manager&&!page) return <PeopleList records={records} role={role} initialSite={origin} resigned={resigned}/>
   const starting = page==='baru' || (page==='status' && !person?.active)
   const today = localDay(starting ? site.time_zone : current?.time_zone ?? site.time_zone)
@@ -211,7 +200,6 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
       const result = await request()
       if (result.error) throw result.error
       setNotice(success)
-      if (page==='akses') reload(v=>v+1)
     } catch (failure) {
       const code=(failure as {code?:string})?.code
       if(code==='40001') return setError('Data sudah berubah. Muat ulang sebelum mengedit kembali.')
@@ -237,15 +225,10 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
       if (!loginEmail(fields.phone)) return setError('Masukkan nomor HP Indonesia yang valid.')
       return save(() => client.functions.invoke('accounts',{body:fields}), 'Akun dibuat. Sampaikan sandi awal secara pribadi.')
     }
-    if (page==='akses') return save(() => client.rpc('set_permission',{...fields,enabled:true}),'Izin diberikan.')
     const operation = page==='pindah' ? 'transfer' : person?.active ? 'resign' : 'rehire'
     void save(() => client.rpc('change_employment',{person:id,operation,effective:today,...fields}), 'Perubahan status tersimpan.')
   }
-  function revoke(g:Permission) {
-    void save(() => client.rpc('set_permission',{person:g.employee_id,site:g.outlet_id,label:g.custom_role,
-      capability:g.action,enabled:false}), 'Izin dicabut.')
-  }
-  if(notice&&page!=='akses'){
+  if(notice){
     const outlet=page==='baru'||page==='status'&&!person?.active?site.id:origin||current?.id||site.id
     return <section className="panel team">
       <p role="status">{notice}</p>
@@ -284,7 +267,6 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
           <button className="primary">Buat akun</button>
         </>}
       </>}
-      {page==='akses' && <Roles people={people} grants={grants} outlets={outlets} revoke={revoke}/>}
       {(page==='pindah' || page==='status') && person && <>
         <h2>{person.name} · {person.nik}</h2>
         <p>{current?.name} · {person.status}</p>

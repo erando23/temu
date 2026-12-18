@@ -1,26 +1,53 @@
-import { useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { Eye, EyeOff, LockKeyhole, Smartphone, CloudUpload } from 'lucide-react'
 import { normalizePhone } from '../../../supabase/functions/_shared/phone'
 import { labels, useAction, type Props } from './account'
 
-export function ContactForm({client,account,reload}:Props) {
+export function PasswordField({label,name,login=false}:{label:string,name:'password'|'confirm',login?:boolean}) {
+  const [visible,show]=useState(false)
+  const id=useId()
+  const description=name==='confirm'?'konfirmasi kata sandi':label.toLowerCase()
+  return <div className="secret-field">
+    <label htmlFor={id}>{label}</label>
+    <span className="input-line">
+      <LockKeyhole aria-hidden/>
+      <input id={id} name={name} type={visible?'text':'password'} required
+        autoComplete={login?'current-password':'new-password'} autoCapitalize="none" spellCheck={false}
+        placeholder={login?'Kata sandi':name==='confirm'?'Ketik ulang sandi':'Minimal 8 karakter'}
+        minLength={login?undefined:8} maxLength={login?undefined:72}
+        enterKeyHint={login||name==='confirm'?'go':'next'}/>
+      <button type="button" className="plain" aria-controls={id}
+        aria-label={(visible?'Sembunyikan ':'Lihat ')+description} onClick={()=>show(!visible)}>
+        {visible?<EyeOff aria-hidden/>:<Eye aria-hidden/>}
+      </button>
+    </span>
+  </div>
+}
+
+export function ContactForm({client,account,reload,cancel,onSent}:Props&{cancel?:()=>void,onSent?:()=>void}) {
   const {error,busy,run}=useAction()
   const current=account.profile
   return <form className="account" onSubmit={event=>{
     event.preventDefault()
     const fields = Object.fromEntries(new FormData(event.currentTarget)) as Record<string,string>
     void run(async()=>{
+      if(!fields.address.trim()||!fields.contact.trim()) throw 'Lengkapi alamat dan nama kontak darurat.'
       const phone = normalizePhone(fields.phone)
-      if (!phone) throw 'Periksa nomor HP darurat.'
+      if (!phone) throw 'Periksa nomor HP darurat. Gunakan awalan 08 atau +62.'
       const {error}=await client.rpc('submit_profile',{...fields,phone})
       if (error) throw error
+      onSent?.()
       reload()
     })
   }}>
-    <label>Alamat tinggal<input name="address" required maxLength={240} autoComplete="street-address" defaultValue={current?.address}/></label>
-    <label>Nama kontak darurat<input name="contact" required maxLength={80} defaultValue={current?.contact}/></label>
-    <label>Nomor HP darurat<input name="phone" type="tel" required defaultValue={current?.phone}/></label>
+    <p className="muted">{current?'Perubahan berlaku setelah disetujui '+approver(account.role)+'.':
+      'Isi alamatmu dan kontak orang yang bisa dihubungi saat darurat.'}</p>
+    <label>Alamat tinggal<input name="address" required enterKeyHint="next" placeholder="Jalan, nomor rumah, kota" maxLength={240} autoComplete="street-address" defaultValue={current?.address}/></label>
+    <label>Nama kontak darurat<input name="contact" autoComplete="off" enterKeyHint="next" placeholder="Nama keluarga atau kerabat" required maxLength={80} defaultValue={current?.contact}/></label>
+    <label>Nomor HP darurat<input name="phone" type="tel" inputMode="tel" enterKeyHint="done" autoComplete="off" placeholder="08xx xxxx xxxx" required defaultValue={current?.phone}/></label>
     {error && <p role="alert">{error}</p>}
-    <button disabled={busy} className="primary">{current?'Kirim perubahan':'Simpan profil'}</button>
+    <button disabled={busy} className="primary">{busy?'Menyimpan…':current?'Kirim perubahan':'Simpan profil'}</button>
+    {cancel&&<button type="button" className="plain" disabled={busy} onClick={cancel}>Batal</button>}
   </form>
 }
 
@@ -30,26 +57,36 @@ export function Device({account,client,device,reload}:Props) {
   const {error,busy,run}=useAction()
   const first=account.first_device
   const reviewer=approver(account.role)
-  if (account.registered) return <p>Peramban ini terdaftar untuk absen. Untuk berganti perangkat, masuk di HP baru dan minta persetujuan {reviewer}.</p>
-  if (account.requested) return <>
-    <p>Menunggu persetujuan {reviewer}. Peramban lama akan dinonaktifkan setelah disetujui.</p>
+  if (account.registered) return account.pending?<>
+    <p>Perangkat lain menunggu persetujuan {reviewer}. Peramban ini tetap aktif sampai penggantian disetujui.</p>
+    <p className="muted">Jika bukan kamu yang mengajukan, segera hubungi {reviewer}.</p>
+    <button className="plain" onClick={reload}>Periksa status perangkat</button>
+  </>:<p>Peramban ini terdaftar untuk absen. Untuk berganti perangkat, masuk di HP baru dan minta persetujuan {reviewer}.</p>
+  if (account.requested) return <div className="account">
+    <p role="status" className="access-note">Menunggu persetujuan {reviewer}. Setelah disetujui, kamu bisa absen dari perangkat ini.</p>
+    {account.role==='employee'&&<p className="muted">Status diperbarui otomatis saat halaman ini terbuka.</p>}
     <button className="primary" onClick={reload}>Periksa status</button>
-  </>
-  return <>
-    <p>{first?'Gunakan peramban di HP yang kamu pakai untuk absen.':
-      `Peramban ini belum terdaftar. Minta persetujuan ${reviewer} untuk mengganti perangkat absen.`}</p>
-    <p className="muted">{account.pending?'Pengajuan ini akan menggantikan permintaan sebelumnya.':
-      `Jika data peramban dihapus atau kamu berganti HP, kamu perlu persetujuan ${reviewer} untuk mendaftar ulang.`}</p>
-    {error && <p role="alert">{error}</p>}
+  </div>
+  return <div className="account">
+    <div className="access-note device-note">
+      <Smartphone size={22} aria-hidden/>
+      <div><strong>{first?'Gunakan HP yang kamu pakai untuk absen':'Masuk dari HP atau peramban baru?'}</strong>
+        <p>{first?'Setelah terdaftar, buka Temu dari peramban yang sama setiap kali absen.':
+          `Penggantian perlu persetujuan ${reviewer}. Setelah disetujui, peramban lama tidak bisa dipakai untuk absen.`}</p>
+      </div>
+    </div>
+    {first&&<p className="muted">Jika berganti HP atau menghapus data peramban, kamu perlu persetujuan {reviewer} untuk mendaftar ulang.</p>}
+    {account.pending&&<p className="muted">Pengajuan ini akan menggantikan permintaan sebelumnya.</p>}
+    {error&&<p role="alert">{error}</p>}
     <button disabled={busy} className="primary" onClick={()=>run(async()=>{
       const {error}=await client.rpc(first?'register_device':'request_device',{device})
-      if (error) throw error
+      if(error) throw error
       reload()
-    })}>{first?'Daftarkan peramban ini':'Ajukan ganti perangkat'}</button>
-  </>
+    })}>{busy?'Memproses…':first?'Daftarkan perangkat ini':'Ajukan ganti perangkat'}</button>
+  </div>
 }
 
-function Password({client,reload}:Props) {
+export function Password({client,reload,cancel,onSaved}:Props&{cancel?:()=>void,onSaved?:()=>void}) {
   const {error,busy,run}=useAction()
   return <form className="account" onSubmit={event=>{
     event.preventDefault()
@@ -58,15 +95,17 @@ function Password({client,reload}:Props) {
       const password=String(fields.get('password'))
       if(password!==fields.get('confirm'))throw 'Kedua kata sandi harus sama.'
       const {error}=await client.auth.updateUser({password})
-      if(error) throw 'Gunakan kata sandi baru yang berbeda dari sandi awal. Periksa koneksi dan coba lagi.'
-      reload()
+      if(error) throw 'Gunakan kata sandi yang berbeda dari sebelumnya. Periksa koneksi dan coba lagi.'
+      if(onSaved) onSaved()
+      else reload()
     })
   }}>
-    <p className="muted">Gunakan minimal 8 karakter dan pilih sandi yang berbeda dari sandi awal.</p>
-    <label>Kata sandi baru<input name="password" type="password" autoComplete="new-password" required minLength={8} maxLength={72}/></label>
-    <label>Ulangi kata sandi<input name="confirm" type="password" autoComplete="new-password" required minLength={8} maxLength={72}/></label>
+    <p className="muted">{onSaved?'Gunakan minimal 8 karakter. Pilih sandi yang berbeda dari sebelumnya.':'Ganti kata sandi awal dengan kata sandi pribadi, minimal 8 karakter.'}</p>
+    <PasswordField label="Kata sandi baru" name="password"/>
+    <PasswordField label="Ulangi kata sandi" name="confirm"/>
     {error && <p role="alert">{error}</p>}
-    <button disabled={busy} className="primary">Simpan kata sandi</button>
+    <button disabled={busy} className="primary">{busy?'Menyimpan…':'Simpan kata sandi'}</button>
+    {cancel&&<button type="button" className="plain" disabled={busy} onClick={cancel}>Batal</button>}
   </form>
 }
 
@@ -74,36 +113,65 @@ function Upload({account,client,reload}:Props) {
   const {error,busy,run}=useAction()
   const [file,choose]=useState<File>()
   const kind=account.missing[0]
+  const invalid=file&&(!file.size||file.size>5242880?'Pilih berkas yang tidak kosong dan maksimal 5 MB.':
+    file.type&&!['image/jpeg','image/png','application/pdf'].includes(file.type)?'Gunakan berkas PDF, JPG, atau PNG.':'')
+  const id=useId()
   return <div className="account">
-    <p className="muted">Diperlukan oleh {approver(account.role)}. Unggah berkas PDF, JPG, atau PNG hingga 5 MB. Dokumen disimpan privat.</p>
-    <label>{labels[kind]}<input type="file" accept="image/jpeg,image/png,application/pdf" onChange={e=>choose(e.target.files?.[0])}/></label>
-    {error && <p role="alert">{error}</p>}
-    <button disabled={busy||!file} className="primary" onClick={()=>run(async()=>{
-      if (!file || !file.size || file.size>5242880) throw 'Periksa ukuran berkas.'
+    <p className="muted">Unggah dokumen yang diminta. Gunakan PDF, JPG, atau PNG hingga 5 MB per berkas.</p>
+    <div className="file-picker">
+      <label htmlFor={id}>{labels[kind]}</label>
+      <input id={id} type="file" accept="image/jpeg,image/png,application/pdf" disabled={busy}
+        onChange={e=>choose(e.target.files?.[0])}/>
+      <label className="file-choice" aria-hidden="true" htmlFor={id}>
+        <CloudUpload size={20} aria-hidden/>
+        <span>{file?file.name:'Pilih foto atau berkas'}</span>
+      </label>
+    </div>
+    {account.missing.length>1&&<p className="muted">Setelah ini masih ada {account.missing.length-1} dokumen.</p>}
+    {(invalid||error)&&<p role="alert">{invalid||error}</p>}
+    <button disabled={busy||!file||!!invalid} className="primary" onClick={()=>run(async()=>{
+      if(!file||invalid) return
       const {error}=await client.storage.from('dokumen').upload(account.id+'/'+kind,file,{cacheControl:'0'})
-      if (error) throw error
+      if(error) throw error
       reload()
-    })}>Unggah</button>
+    })}>{busy?'Mengunggah…':'Unggah'}</button>
   </div>
 }
 
 export function Activation(props:Props) {
-  const {account:a,logout}=props
-  const steps = [
-    {title:'Ganti kata sandi awal',done:a.password_changed,form:<Password {...props}/>},
-    {title:'Lengkapi profil',done:!!a.profile,form:<ContactForm {...props}/>},
-    ...(a.documents.length?[{title:'Dokumen pribadi',done:!a.missing.length,form:<Upload key={a.missing[0]} {...props}/>}]:[]),
-    ...(a.role==='employee'?[{title:a.first_device?'Perangkat saya':'Ganti perangkat',done:a.registered,form:<Device {...props}/>}]:[]),
+  const {account:a,logout,reload}=props
+  const [submitted,setSubmitted]=useState<Props['account']>()
+  const title=useRef<HTMLHeadingElement>(null)
+  const saving=submitted===a
+  const stepProps={...props,reload:()=>{
+    setSubmitted(a)
+    reload()
+  }}
+  const steps=[
+    {title:'Buat kata sandi',done:a.password_changed,form:<Password {...stepProps}/>},
+    {title:'Lengkapi data diri',done:!!a.profile,form:<ContactForm {...stepProps}/>},
+    ...(a.documents.length?[{title:'Dokumen pribadi',done:!a.missing.length,form:<Upload key={a.missing[0]} {...stepProps}/>}]:[]),
+    ...(a.role==='employee'&&!a.registered?[{title:a.first_device?'Perangkat absen':a.requested?'Pengajuan terkirim':'Ganti perangkat absen',
+      done:a.registered,form:<Device {...stepProps}/>}]:[]),
   ]
   const index=steps.findIndex(step=>!step.done)
-  if (index===-1) return <a href="/hari-ini">Buka Beranda</a>
-  return <>
-    <div>
-      <p className="muted">{a.name} · Langkah {index+1} dari {steps.length}</p>
-      <progress value={index+1} max={steps.length}/>
-      <h1>{steps[index].title}</h1>
+  const current=steps[index]
+  const replacement=a.role==='employee'&&!a.first_device&&index===steps.length-1
+  useEffect(()=>{
+    title.current?.focus({preventScroll:true})
+    window.scrollTo(0,0)
+  },[index,current?.title,a.missing[0]])
+  if(!current) return <a href="/hari-ini">Buka Beranda</a>
+  return <div className="activation">
+    <div className="activation-person">
+      <div><strong>{a.name}</strong><p className="muted">{a.outlet}</p></div>
+      <button className="plain" onClick={logout}>Keluar</button>
     </div>
-    {steps[index].form}
-    <button className="plain" onClick={logout}>Keluar</button>
-  </>
+    {!replacement&&<div className="activation-progress">
+      <span>Aktivasi akun</span><strong>Langkah {index+1} dari {steps.length}</strong>
+      <progress aria-label="Aktivasi akun" value={index+1} max={steps.length}/>
+    </div>}
+    <h1 tabIndex={-1} ref={title}>{current.title}</h1>
+    {saving?<p role="status">Memeriksa status akun…</p>:current.form}
+  </div>
 }

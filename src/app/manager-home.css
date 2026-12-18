@@ -1,0 +1,107 @@
+.manager-home {
+  width:min(100%,40rem); justify-self:center; display:grid;
+  grid-template-columns:minmax(0,1fr); gap:.85rem; align-content:start;
+}
+.manager-home .panel { padding:0 1rem; border-radius:18px }
+.manager-home .home-heading { flex-wrap:nowrap }
+.home-heading > div,.home-picker button span { min-width:0; overflow-wrap:anywhere }
+.home-heading h1 { font-size:clamp(1.22rem,5.2vw,1.6rem) }
+.home-heading .muted { margin-top:.2rem; font-size:.82rem }
+.home-heading .plain,.home-picker .plain { min-width:44px; min-height:44px; justify-content:center; border-radius:14px; background:var(--soft) }
+.manager-home a { text-decoration:none }
+.manager-home .outlet-switch,.home-picker button,.home-more summary,.home-more a,.home-tasks a {
+  display:flex; gap:.75rem; align-items:center; color:var(--ink); text-align:left; min-height:50px;
+}
+.outlet-switch strong,.home-more summary svg:last-child,.home-tasks a > svg:last-child { margin-left:auto }
+.outlet-switch strong { flex:1; font-size:1rem; min-width:0; overflow-wrap:anywhere }
+.outlet-switch svg,.home-more svg,.home-tasks a > svg { color:var(--accent); flex:none }
+.home-picker button[aria-pressed] { padding:.85rem; border:1px solid var(--line); color:var(--ink); border-radius:15px; background:var(--surface); justify-content:space-between }
+.home-picker button[aria-pressed=true] { border-color:var(--accent); background:var(--soft) }
+.outlet-switch small { color:#914508; font-size:.76rem; display:block }
+.home-picker small,.home-tasks small { display:block; color:var(--muted); font-weight:500; font-size:.8rem; margin-top:.15rem }
+.home-attendance { border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--surface); color:var(--ink); text-align:center }
+.home-landscape { display:block; position:relative; isolation:isolate; background:var(--forest); color:white; padding:1rem 1.1rem .75rem; text-align:left }
+.home-landscape .landscape { height:100%; width:64%; opacity:.72 }
+.home-landscape:before { content:''; position:absolute; inset:0; z-index:0; background:linear-gradient(90deg,var(--forest) 32%,transparent 100%) }
+.home-landscape > :not(svg) { position:relative }
+.home-landscape h2 { font-size:1rem; letter-spacing:-.015em }
+.home-landscape p { font-weight:550; font-size:.92rem; padding-top:.5rem; text-shadow:0 1px 4px #0006 }
+.home-landscape p strong { font-size:2.1rem; font-weight:800; line-height:1.1; margin-right:.2rem }
+.session-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); margin:.85rem 0 .35rem; font-variant-numeric:tabular-nums }
+.session-counts a { min-height:44px; font-size:.78rem; font-weight:650; color:var(--muted) }
+.session-counts a+a { border-left:1px solid var(--line) }
+.session-counts strong { display:block; font-size:1.26rem; line-height:1.25; color:var(--forest) }
+.home-attendance > small { display:block; font-size:.73rem; color:var(--muted); font-weight:500; padding:.2rem .45rem .8rem }
+.home-tasks a { padding:.85rem 0; font-size:.96rem; gap:.6rem }
+.home-tasks a + a,.home-more a { border-top:1px solid var(--line) }
+.home-tasks a > svg:first-child { box-sizing:content-box; width:19px; height:19px; padding:.6rem; background:var(--soft); border-radius:13px }
+.home-tasks a > svg:last-child { width:17px }
+.home-badge { white-space:nowrap; font-size:.77rem; border-radius:10px; padding:.3rem .55rem; margin-left:auto; background:var(--soft); color:var(--accent) }
+.home-tasks .home-badge + svg { margin-left:0 }
+.home-badge[data-alert=true],.home-warning { background:#fff0dc; color:#843d09 }
+.session-counts [data-alert=true] strong { color:#984207 }
+.home-warning { font-size:.86rem; padding:.75rem; border-radius:14px }
+.home-more summary { cursor:pointer; color:var(--accent); font-weight:750; font-size:.93rem }
+.home-more summary::-webkit-details-marker { display:none }
+.home-more[open] summary svg:last-child { transform:rotate(180deg) }
+.home-more a { font-size:.9rem; font-weight:650 }
+.home-more a svg { width:18px }
+.home-attendance a:focus-visible { outline-offset:-3px }
+.manager-home a:not(.primary,.home-landscape):hover,.manager-home summary:hover { color:var(--accent) }
+.manager-home .hero { min-height:0; padding:.95rem; border-radius:18px }
+.manager-home .hero .primary { width:100%; min-height:48px; margin-top:.6rem }
+.manager-home .hero .shift-hours { margin:.35rem 0; font-size:1.25rem; max-width:none }
+.manager-home .hero p { width:100% }
+.manager-home .personal-next { padding:.75rem 1rem; font-size:.85rem; background:var(--soft); border-radius:14px }
+.captain-home .hero::before { background:linear-gradient(90deg,var(--forest) 18%,transparent 95%),linear-gradient(0deg,var(--forest),transparent 85%) }
+.captain-home .hero .shift-hours { font-size:clamp(1.6rem,7vw,2rem) }
+.captain-home .hero .primary { min-height:52px }
+.captain-home .hero .scan { margin-top:.65rem }
+.captain-home .hero .scan .primary { margin-top:0 }
+.captain-home .hero h2 { max-width:100%; margin:.5rem 0 }
+.captain-attendance .intro { min-height:54px; padding:.8rem 1rem; text-align:left; flex-wrap:nowrap; color:var(--ink) }
+.captain-attendance .intro small { display:block; color:var(--accent); font-size:.9rem; margin-top:.15rem }
+.captain-attendance .session-counts { border-top:1px solid var(--line); padding-top:.65rem; margin-top:0 }
+@media(max-width:360px) {
+  .manager-home { gap:.65rem }
+  .manager-home .panel { padding-inline:.75rem }
+  .home-tasks a { gap:.4rem; font-size:.9rem }
+  .home-tasks small,.session-counts a { font-size:.74rem }
+  .home-tasks a > svg:first-child { width:17px; height:17px; padding:.45rem }
+}
+
+.employee-home,.personal-overview { display:grid; gap:.85rem; min-width:0; grid-template-columns:minmax(0,1fr) }
+.employee-home .home-heading { flex-wrap:nowrap }
+.employee-home .season { flex:none }
+.employee-home .overview { align-items:start }
+.employee-home .hero { min-height:0; padding:1.15rem }
+.employee-home .hero h2 { max-width:100%; margin:.5rem 0 .35rem }
+.employee-home .hero .hero-line { width:100% }
+.employee-home .hero .primary { margin-top:.75rem }
+.employee-home .hero .scan .primary { margin-top:0 }
+.personal-overview .panel { padding:.85rem 1rem; border-radius:18px }
+.personal-overview h2 { font-size:1rem; color:var(--ink) }
+.personal-overview .calendar { gap:.45rem }
+.personal-overview .week-title a,.personal-history .intro span { display:flex; align-items:center; font-size:.8rem; text-decoration:none; gap:.15rem; color:var(--accent) }
+.personal-overview .week-title a { min-height:44px; margin:-.4rem 0 }
+.personal-overview .days button { padding:.4rem 0; font-size:.73rem; gap:.08rem; min-width:0 }
+.personal-overview .days strong { font-size:.94rem }
+.personal-overview .day-note { gap:.6rem; font-size:.84rem; padding-top:.65rem }
+.personal-overview .day-note span:not(:empty) { display:block; font-size:.85rem; font-weight:650; color:var(--accent) }
+.personal-history { text-decoration:none; text-align:center }
+.personal-history .session-counts { margin:.6rem 0 .2rem }
+.personal-history .session-counts span { font-size:.76rem; color:var(--muted); font-weight:650; overflow-wrap:anywhere }
+.personal-history .session-counts span+span { border-left:1px solid var(--line) }
+.personal-history small { font-size:.74rem; font-weight:500; color:var(--muted) }
+.personal-history .history-review { display:block; color:#914508; font-weight:700 }
+.personal-history:hover h2,.personal-overview .week-title a:hover { text-decoration:underline }
+@media(max-width:60rem) {
+  .employee-home { width:min(100%,40rem); justify-self:center }
+  .employee-home .overview { gap:.85rem }
+}
+@media(max-width:360px) {
+  .employee-home,.employee-home .overview,.personal-overview { gap:.65rem }
+  .personal-overview .panel { padding:.75rem }
+  .employee-home .hero { padding:.9rem }
+  .personal-overview .days button { font-size:.68rem }
+}

@@ -61,15 +61,19 @@ select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2032-02-03
   'P0001','Jenis shift tidak diizinkan untuk jabatan ini.','Captain tanpa izin tidak dapat Split');
 select throws_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'42501',null,'Captain tidak mengizinkan diri sendiri');
 select pg_temp.act(4);
-select lives_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'Admin memberi izin Split');
+select throws_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'42501',null,'Admin tidak dapat mengubah izin Split');
+select pg_temp.act(5);
+select lives_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'Owner memberi izin Split');
 select pg_temp.act(3);
 select lives_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2032-02-03','split',
   '[{"start":"08:00","end":"12:00","theme":"Rimbun"},{"start":"16:00","end":"20:00","theme":"Senja"}]',who=>3))$$,'Captain diizinkan Split');
-select pg_temp.act(4);
+select pg_temp.act(5);
 select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),false);
+select pg_temp.act(4);
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2032-02-02',
   array[(team_schedule(pg_temp.uid(1),'2032-02-02')#>>'{days,2,id}')::uuid])$$,
   'P0001','Jenis shift tidak diizinkan untuk jabatan ini.','Periksa ulang izin Split saat terbit');
+select pg_temp.act(5);
 select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true);
 select pg_temp.act(3);
 reset role;

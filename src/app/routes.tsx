@@ -2,9 +2,12 @@ import { Calendar, Today, type Week } from '../features/schedule/Today'
 import { lazy, Suspense } from 'react'
 import { display } from '../features/schedule/pattern'
 import { TeamRoute } from '../features/people/Directory'
-import { ChevronRight, Leaf, Smartphone, Sunset } from 'lucide-react'
+import { Leaf, Sunset } from 'lucide-react'
+import { Profile } from '../features/account/Profile'
 import type { ShellProps } from './Shell'
 import { Install } from './Install'
+import { ManagerHome } from './ManagerHome'
+import { PersonalHistory } from '../features/attendance/PersonalHistory'
 
 export const OutletScreen=lazy(()=>import('../features/attendance/OutletScreen').then(m=>({default:m.OutletScreen})))
 const Rules=lazy(()=>import('../features/attendance/OutletScreen').then(m=>({default:m.Rules})))
@@ -19,7 +22,7 @@ type PageProps = ShellProps & {
   snapshot:{week?:Week,failed:boolean,retry:()=>void}
 }
 
-export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,management,owner,
+export function Page({url,now,hour,timeZone,name,theme,management,owner,
   session,snapshot,preference,choose}:PageProps) {
   const today=now.toLocaleDateString('sv-SE',{timeZone})
   const scheduleProps={today,now,snapshot,session,client:session.client}
@@ -27,25 +30,32 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
   const initialDate=/^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && Number.isFinite(Date.parse(requestedDay)) ? requestedDay : undefined
   const manages=['captain','admin','owner'].includes(session.account.role)
   const greeting = hour < 4 ? 'malam' : hour < 11 ? 'pagi' : hour < 15 ? 'siang' : hour < 18 ? 'sore' : 'malam'
-  const identity = [outlet, position].filter(Boolean).join(' · ')
 
   switch (url.pathname) {
     case '/':
     case '/hari-ini':
-      return <>
-        <div className="intro">
+      if(manages){
+        return <ManagerHome client={session.client} account={session.account} greeting={greeting}
+          receiptCount={session.account.role==='captain'?snapshot.week?.receipts.length??0:0}>
+          {session.account.role!=='owner'&&<Today {...scheduleProps} compact={session.account.role==='admin'}/>}
+        </ManagerHome>
+      }
+      return <div className="employee-home">
+        <div className="intro home-heading">
           <div>
             <h1>Selamat {greeting}{name ? ', ' + name : ''}</h1>
-            <p className="muted">{owner && identity && identity + ' · '}{display(today, {dateStyle:'full'})}</p>
+            <p className="muted">{display(today, {dateStyle:'full'})}</p>
           </div>
           <span className="season">{theme === 'rimbun' ? <><Leaf />Rimbun</> : <><Sunset />Senja</>}</span>
         </div>
-        {owner ? <div className="owner-home">{management}</div> : <div className="overview">
+        <div className="overview">
           <Today {...scheduleProps}/>
-          <Calendar {...scheduleProps}/>
-        </div>}
-        {!owner && session.account.role!=='captain' && management}
-      </>
+          <div className="personal-overview">
+            <Calendar key={today} {...scheduleProps}/>
+            <PersonalHistory key={today.slice(0,7)} {...session} today={today} week={snapshot.failed?undefined:snapshot.week}/>
+          </div>
+        </div>
+      </div>
     case '/jadwal/riwayat':
     case '/profil/rekonsiliasi':
       if(url.pathname==='/profil/rekonsiliasi'&&['owner','admin'].includes(session.account.role))
@@ -53,7 +63,7 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
       return (url.pathname==='/jadwal/riwayat'?!owner:manages)?
         <Suspense fallback={<p>Memuat bukti…</p>}><Reconcile {...session} url={url} today={today} initialDate={initialDate}/></Suspense>:<h1>Akses dibatasi</h1>
     case '/profil/kehadiran':
-      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialDate={initialDate} outlet={url.searchParams.get('outlet')}/></Suspense> : <h1>Akses dibatasi</h1>
+      return manages ? <Suspense fallback={<p>Memuat kehadiran…</p>}><Team {...session} now={now} initialFilter={url.searchParams.get('filter')} initialDate={initialDate} outlet={url.searchParams.get('outlet')}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil/aturan-absensi':
       return ['owner','admin'].includes(session.account.role)?
         <Suspense fallback={<p>Memuat aturan…</p>}><Rules client={session.client} initialSite={url.searchParams.get("outlet")||session.account.outlet_id}/></Suspense>:<h1>Akses dibatasi</h1>
@@ -80,17 +90,11 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
           {url.pathname!=='/jadwal/persetujuan'?<Roster {...session} settings initialSite={url.searchParams.get('outlet')}/>:<Approvals {...session} url={url} initialDate={initialDate}/>}
         </Suspense>:<h1>Akses dibatasi</h1>
     case '/jadwal/tim':
-      return manages ? <Suspense fallback={<p>Memuat jadwal tim…</p>}><Roster {...session} initialSite={url.searchParams.get("outlet")}/></Suspense> : <h1>Akses dibatasi</h1>
+      return manages ? <Suspense fallback={<p>Memuat jadwal tim…</p>}><Roster {...session} initialDate={initialDate} initialSite={url.searchParams.get("outlet")}/></Suspense> : <h1>Akses dibatasi</h1>
     case '/profil':
-      return <>
-        {profile ?? <><h1>Profil saya</h1>{name && <p>{name} · {identity}</p>}</>}
-        <section className="panel account roster"><label>Tema aplikasi
-          <select value={preference} onChange={e=>choose(e.target.value)}>
-            <option value="">Ikuti shift</option><option>Rimbun</option><option>Senja</option>
-          </select>
-        </label></section>
-        <a className="panel install-link" href="/profil/pasang"><Smartphone aria-hidden />Pasang Temu<ChevronRight aria-hidden /></a>
-      </>
+      return <Profile session={session} preference={preference} choose={choose}>
+        {session.account.role==='employee'&&management}
+      </Profile>
     case '/profil/pasang':
       return <><a href="/profil">← Profil</a><Install /></>
     default:

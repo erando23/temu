@@ -62,8 +62,10 @@ function Contact({client,day,asked,hero=false}:{client:SupabaseClient,day:string
   </div>
 }
 
-type Props={client:SupabaseClient, today:string, now:Date, snapshot:Snapshot, session:AccountProps, schedule?:boolean}
-export function Today({today,now,snapshot,schedule,session}:Props) {
+type Props={client:SupabaseClient, today:string, now:Date, snapshot:Snapshot, session:AccountProps, schedule?:boolean,compact?:boolean}
+export function Today({client,today,now,snapshot,schedule,session,compact}:Props) {
+  const captain=session.account.role==='captain'
+  const personal=!schedule&&session.account.role==='employee'
   const {week,failed}=snapshot
   const sessions=week?.days.flatMap(d=>d.sessions)??[]
   const active=sessionAt(sessions.filter(s=>s.outletId===session.account.outlet_id),now.toISOString(),week?.openMinutes??0)
@@ -76,54 +78,77 @@ export function Today({today,now,snapshot,schedule,session}:Props) {
     ended?'Shift selesai':target ? hours(target) : kinds[day.kind]
   const proof=week?.receipts.find(r=>r.sessionId===active?.id)
   const verified=week?.outcomes?.find(o=>o.sessionId===active?.id)?.at
-  const subtitle=active && !schedule ? (proof||verified?'':session.account.registered?'Absen dibuka · Kamera dan lokasi':'Daftarkan peramban ini untuk mulai.') : active ? (Date.parse(active.start)>+now?'Jendela absen terbuka':'Sesi sedang berlangsung') :
+  const finished=personal&&ended&&day?.sessions.length===1?day.sessions[0]:undefined
+  const result=finished&&week?.outcomes?.find(o=>o.sessionId===finished.id)
+  const recorded=finished&&(result?.at??week?.receipts.find(r=>r.sessionId===finished.id)?.receivedAt)
+  const subtitle=active && !schedule ? (proof||verified?'':session.account.registered?'Izinkan kamera dan lokasi. Absen dikirim otomatis.':'Daftarkan perangkat ini untuk mulai.') : active ? (Date.parse(active.start)>+now?'Jendela absen terbuka':'Sesi sedang berlangsung') :
     opening && target ? 'Absen dibuka pukul '+timeText(opening.toISOString(),target.zone) :
+    finished&&result?.state==='review'?'Bukti masuk perlu diperiksa Captain.':
+    finished&&recorded?'Absen masuk tercatat pukul '+timeText(recorded,finished.zone):
+    finished&&!failed?'Belum ada bukti masuk. Hubungi Captain.':
     ended?'Semua sesi hari ini telah selesai.':day?'Tidak ada sesi kerja hari ini.':
-    week?'Tombol absen muncul saat jadwal sudah terbit dan waktu absen dibuka.':''
+    captain&&week?'Cek Jadwal tim atau hubungi Admin.':week?'Minta Captain memastikan jadwal hari ini.':''
   const badge=day&&target?shiftName(day)+(day.kind==='split'?' · Sesi '+(day.sessions.indexOf(target)+1):''):'Shift hari ini'
+  if(compact&&!active){
+    if(failed&&!week) return <button className="plain" onClick={snapshot.retry}>Jadwal saya belum termuat · Coba lagi</button>
+    if(!target) return null
+    return <a className="personal-next" href="/jadwal">Jadwal saya · {hours(target)} · {session.account.outlet}</a>
+  }
   if (schedule && !target) return null
   return <section className={schedule?'panel active-session':'hero'}>
-    {!schedule&&<Landscape/>}
-    <div className="eyebrow">{badge}</div>
+    {!schedule&&!compact&&<Landscape/>}
+    <div className="eyebrow">{!schedule&&'Absen saya · '}{badge}</div>
     <h2 className={target?'shift-hours':undefined}>{title}</h2>
     {!schedule&&<p className="hero-line"><MapPin size={15} aria-hidden/>{[day?.outlet||session.account.outlet,session.account.position].filter(Boolean).join(' · ')}</p>}
     {subtitle&&<p className="hero-line"><Clock3 size={15} aria-hidden/>{subtitle}</p>}
     {day&&day.day!==today && <p>Tanggal kerja {display(day.day)}</p>}
     {active && upcoming && upcoming.id!==active.id && <p>Berikutnya · {hours(upcoming)}</p>}
+    {(captain||personal)&&!schedule&&day?.kind==='split'&&day.sessions.map((s,index)=>{
+      if(Date.parse(s.end)>+now) return null
+      const outcome=week?.outcomes?.find(o=>o.sessionId===s.id)
+      const at=outcome?.at??week?.receipts.find(r=>r.sessionId===s.id)?.receivedAt
+      return <p key={s.id}>Sesi {index+1} · {outcome?.state==='review'?(captain?'Perlu diperiksa Admin':'Perlu diperiksa Captain'):
+        at?'Masuk '+timeText(at,s.zone):'Belum ada bukti masuk'}</p>
+    })}
     {!schedule&&(active&&verified&&!proof?<div className="scan">
       <p role="status">Absen masuk terverifikasi pukul {timeText(verified,active.zone)}</p>
       <a className="primary" href={'/jadwal?tanggal='+active.workDate}>Lihat bukti</a>
     </div>:active?<Suspense fallback={<p>Memuat pemindai…</p>}><Scan key={active.id} active={active} session={session} refresh={snapshot.retry} stale={failed}
       review={week?.outcomes?.some(o=>o.sessionId===active.id&&o.state==='review')??false}
       receipt={proof}/></Suspense>:
-      !week?null:!day?<Contact key={today} client={session.client} day={today} asked={week.asked.includes(today)} hero/>:
-      <a className="primary" href="/jadwal">Lihat jadwal <ArrowRight size={18} aria-hidden /></a>)}
+      failed?<button className="primary" onClick={snapshot.retry}>Muat ulang jadwal</button>:
+      !week||captain?null:!day?<Contact key={today} client={client} day={today} asked={week.asked.includes(today)} hero/>:
+      recorded?<a className="primary" href={'/jadwal?tanggal='+today}>Lihat bukti <ArrowRight size={18} aria-hidden/></a>:null)}
   </section>
 }
 
-export function Calendar({client,today,snapshot,schedule,initialDate}:Props & {initialDate?:string}) {
+export function Calendar({client,today,snapshot,schedule,initialDate,session}:Props & {initialDate?:string}) {
   const [selection,select]=useState(initialDate)
-  const current=selection??today
-  const start=monday(current)
+  const next=!schedule?snapshot.week?.days.find(d=>d.day>today):undefined
+  const current=selection??next?.day??today
+  const start=monday(schedule?current:today)
   const sameWeek=start===monday(today)
   const other=useWeek(client,sameWeek?null:start)
   const {week,failed,retry}=sameWeek?snapshot:other
   const day=week?.days.find(d=>d.day===current)
   return <section className="panel calendar" aria-label="Kalender mingguan">
-    <div className="week-title">
+    {!schedule?<div className="week-title">
+      <h2>Jadwal kerja</h2>
+      <a href={'/jadwal?tanggal='+current}>Lihat semua <ChevronRight size={16} aria-hidden/></a>
+    </div>:<div className="week-title">
       <h2>{display(current,{month:'long',year:'numeric'})}</h2>
       <div>
         <button aria-label="Minggu sebelumnya" onClick={()=>select(offset(current,-7))}><ChevronLeft/></button>
         <button onClick={()=>select(undefined)}>Hari ini</button>
         <button aria-label="Minggu berikutnya" onClick={()=>select(offset(current,7))}><ChevronRight/></button>
       </div>
-    </div>
+    </div>}
     <div className="days">
       {weekdays.map((weekday,i)=>{
         const date=offset(start,i)
         const entry=week?.days.find(d=>d.day===date)
         return <button key={weekday} aria-pressed={current===date} aria-label={display(date,{dateStyle:'full'})+(entry?' · '+shiftName(entry):'')}
-          aria-current={date===today?'date':undefined} onClick={()=>select(date===today?undefined:date)}>
+          aria-current={date===today?'date':undefined} onClick={()=>select(schedule&&date===today?undefined:date)}>
           {weekday}<strong>{Number(date.slice(-2))}</strong>
           <span className="mark" data-shift={entry?.kind==='regular'?entry.sessions[0]?.theme:entry?.kind} aria-hidden>
             {entry?shiftName(entry).replace('Shift ','').replace('Hari ','')[0].toUpperCase():'–'}
@@ -131,24 +156,30 @@ export function Calendar({client,today,snapshot,schedule,initialDate}:Props & {i
         </button>
       })}
     </div>
-    <div className="day-note">
+    {!schedule?<div className="day-note" role="status">
+      <CalendarDays aria-hidden size={18}/>
+      <div><strong>{current===today?'Hari ini':current===offset(today,1)?'Besok':display(current,{weekday:'short',day:'numeric',month:'short'})}</strong>
+        {' · '}{failed?'Gagal memuat jadwal.':!week?'Memuat jadwal…':!day?'Jadwal belum terbit':shiftName(day)}
+        {!failed&&day&&<span>{[...day.sessions.map(hours),day.outlet!==session.account.outlet&&day.outlet].filter(Boolean).join(' · ')}</span>}
+      </div>
+    </div>:<div className="day-note">
       <CalendarDays aria-hidden size={22}/>
       <div><strong>{display(current,{dateStyle:'full'})}</strong>
         <p className="muted" role="status">{failed?'Gagal memuat jadwal.':!week?'Memuat jadwal…':day?
-          shiftName(day)+' · '+day.outlet+(schedule?' · Versi '+day.version:''):'Jadwal belum terbit'}</p>
+          shiftName(day)+' · '+day.outlet+' · Versi '+day.version:'Jadwal belum terbit'}</p>
       </div>
-    </div>
-    {failed&&<button onClick={retry}>Coba lagi</button>}
+    </div>}
+    {failed&&schedule&&<button onClick={retry}>Coba lagi</button>}
     {schedule&&<a href={'/jadwal/riwayat?bulan='+current.slice(0,7)}>Riwayat hadir dan bukti masuk</a>}
-    {day?.sessions.map((s,i)=>{
+    {schedule&&day?.sessions.map((s,i)=>{
       const outcome=week?.outcomes?.find(o=>o.sessionId===s.id)
       return <div key={s.id} className="session-row">
       <Clock3 size={19}/><span>Sesi {i+1}</span><strong>{hours(s)}</strong>
       {outcome?.at?<span className="proof">Terverifikasi · {timeText(outcome.at,s.zone)}</span>:
-        outcome?.state==='review'?<span className="proof">Perlu diperiksa Captain</span>:week?.receipts.filter(r=>r.sessionId===s.id).map(r=><span key={r.id} className="proof">
+        outcome?.state==='review'?<span className="proof">Perlu diperiksa {session.account.role==='captain'?'Admin':'Captain'}</span>:week?.receipts.filter(r=>r.sessionId===s.id).map(r=><span key={r.id} className="proof">
         QR {timeText(r.receivedAt,s.zone)} · Tercatat
       </span>)}
     </div>})}
-    {schedule && week && !day && <Contact key={current} client={client} day={current} asked={week.asked.includes(current)}/>}
+    {schedule && week && !day && session.account.role!=='captain' && <Contact key={current} client={client} day={current} asked={week.asked.includes(current)}/>}
   </section>
 }

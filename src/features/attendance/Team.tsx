@@ -22,7 +22,11 @@ export function summary(receipts:Receipt[],sessions:Session[]) {
   return {people:new Set(covered.map(s=>s.employeeId)).size,sessions:covered.length}
 }
 
-export function Team({account,client,now,initialDate,outlet}:Props & {now:Date,initialDate?:string,outlet?:string|null}) {
+type Filter='all'|'missing'|'review'|'late'
+export function Team({account,client,now,initialDate,outlet,initialFilter}:Props & {
+  now:Date,initialDate?:string,outlet?:string|null,initialFilter?:string|null
+}) {
+  const filter=(initialFilter==='missing'||initialFilter==='review'||initialFilter==='late')?initialFilter:'all'
   const [sites,setSites]=useState<Site[]>([])
   const [selected,select]=useState(account.role==='captain'?account.outlet_id:outlet||account.outlet_id)
   const [date,choose]=useState(initialDate??'')
@@ -36,7 +40,7 @@ export function Team({account,client,now,initialDate,outlet}:Props & {now:Date,i
   return <section className="panel team monitor">
     <div className="intro">
       <h1>Kehadiran tim</h1>
-      {account.role!=='captain'&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Rekap absensi</a>}
+      {account.role==='captain'?<a href="/profil/tim">Karyawan</a>:<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Rekap absensi</a>}
       {sites.length?<label>Outlet<select value={site.id} onChange={e=>select(e.target.value)}>
         {sites.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
       </select></label>:<strong className="muted">{site.name}</strong>}
@@ -47,14 +51,14 @@ export function Team({account,client,now,initialDate,outlet}:Props & {now:Date,i
       <button className="plain" aria-label="Hari berikutnya" onClick={()=>choose(offset(day,1))}><ChevronRight/></button>
       <button className="plain" disabled={day===today&&!date} onClick={()=>choose('')}>Hari ini</button>
     </div>
-    <BoardView key={site.id+day} client={client} account={account} site={site} day={day}/>
+    <BoardView key={site.id+day} initialFilter={filter} client={client} account={account} site={site} day={day}/>
     {account.role==='captain'&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Tinjau dan koreksi jam</a>}
   </section>
 }
 
-function BoardView({client,account,site,day}:Pick<Props,'account'|'client'>&{site:Site,day:string}) {
+function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|'client'>&{site:Site,day:string,initialFilter:Filter}) {
   const [notice,setNotice]=useState('')
-  const [filter,setFilter]=useState<'all'|'missing'|'review'>('all')
+  const [filter,setFilter]=useState(initialFilter)
   const [data,setData]=useState<Board>()
   const [version,update]=useState(0)
   const [failed,setFailed]=useState(false)
@@ -90,11 +94,13 @@ function BoardView({client,account,site,day}:Pick<Props,'account'|'client'>&{sit
   const count=summary(rows.flatMap(s=>s.receipt?[s.receipt]:[]),rows)
   const alerts=[...rows,...history].filter(r=>r.risk&&r.state==='review')
   const needsCheck=(s:TeamRow)=>s.state==='review'||s.incident?.approved===null
-  const matches=(s:TeamRow)=>filter==='all'||(filter==='review'?needsCheck(s):s.state==='missing'&&!needsCheck(s))
+  const lateArrival=(s:TeamRow)=>!needsCheck(s)&&s.state==='verified'&&!!s.verifiedAt&&Date.parse(s.verifiedAt)>Date.parse(s.lateAfter??s.start)
+  const matches=(s:TeamRow)=>filter==='all'||(filter==='review'?needsCheck(s):filter==='late'?lateArrival(s):s.state==='missing'&&!needsCheck(s))
   const filters=[
     ['all','Semua',rows.length],
     ['missing','Belum',rows.filter(s=>s.state==='missing'&&!needsCheck(s)).length],
     ['review','Periksa',rows.filter(needsCheck).length],
+    ['late','Terlambat',rows.filter(lateArrival).length],
   ] as const
   function render(s:TeamRow,retired=false) {
     const at=s.verifiedAt??s.receipt?.receivedAt

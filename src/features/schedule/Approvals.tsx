@@ -12,7 +12,7 @@ type Site={id:string,name:string,time_zone:string}
 const describe=(day:Day)=>[shiftName(day),...day.sessions.map(hours)].join(' · ')
 
 export function Approvals({client,account,url,initialDate}:Props&{url:URL,initialDate?:string}) {
-  const [queue,setQueue]=useState<Queue>('schedule_inbox')
+  const [queue,setQueue]=useState<Queue>(url.searchParams.get('tab')==='akun'?'account_inbox':'schedule_inbox')
   const [sites,setSites]=useState<Site[]>()
   const [failed,setFailed]=useState(false)
   const [attempt,retry]=useState(0)
@@ -31,14 +31,15 @@ export function Approvals({client,account,url,initialDate}:Props&{url:URL,initia
   const site=sites?.find(s=>s.id===id)??sites?.[0]
   const first=monday(date??localDay(new Date(),site?.time_zone??account.time_zone))
   return <div className="account roster approvals captain-week">
-    <div className="intro"><h1>Persetujuan jadwal</h1><a href="/jadwal/tim">Jadwal tim</a></div>
+    <div className="intro"><h1>{queue==='account_inbox'?'Persetujuan akun':'Persetujuan jadwal'}</h1><a href={'/jadwal/tim?outlet='+id}>Jadwal tim</a></div>
     <div className="approval-tabs" role="group" aria-label="Daftar persetujuan">
       {([['schedule_inbox','Menunggu'],['schedule_decisions','Selesai'],['account_inbox','Profil & perangkat']] as const).map(([key,label])=>
         <button className="weekday" key={key} aria-pressed={queue===key} disabled={busy} onClick={()=>setQueue(key)}>{label}</button>)}
     </div>
-    {queue!=='schedule_inbox'?<Archive key={queue} client={client} queue={queue}/>:
+    {
       failed?<button className="plain" onClick={()=>retry(n=>n+1)}>Outlet belum termuat · Coba lagi</button>:
-      !site?<p>{sites?'Belum ada outlet.':'Memuat outlet…'}</p>:<>
+      !site?<p>{sites?'Belum ada outlet.':'Memuat outlet…'}</p>:
+      queue!=='schedule_inbox'?<Archive key={queue} client={client} queue={queue} sites={sites!} filter={id?site.id:''} select={choose}/>:<>
         <fieldset disabled={busy} className="panel account week-controls">
           <label>Outlet<select value={site.id} onChange={e=>choose(e.target.value)}>
             {sites?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
@@ -48,7 +49,7 @@ export function Approvals({client,account,url,initialDate}:Props&{url:URL,initia
         <ReviewWeek key={site.id+first} site={site} first={first} client={client} account={account} lock={lock}
           jump={d=>{choose(d.site);move(d.day)}}/>
       </>}
-    <a href="/profil/kehadiran">Tinjau kehadiran tim</a>
+    <a href={'/profil/kehadiran?outlet='+id}>Tinjau kehadiran tim</a>
   </div>
 }
 
@@ -81,6 +82,7 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
     {snapshot===null?<button className="plain" onClick={refresh}>Pengajuan belum termuat · Coba lagi</button>:<p>Memuat pekan…</p>}
   </>
   const {team,inbox}=snapshot
+  if(!team.rights?.approval) return <p className="panel">Persetujuan jadwal di {site.name} memerlukan izin Owner.</p>
   const heads=new Map(team.days.map(d=>[keyOf(d),d]))
   const requests=new Map(inbox.map(d=>[d.id,d]))
   const members=new Map(team.staff.map(p=>[p.id,p]))
@@ -187,23 +189,22 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
   </>
 }
 
-function Archive({client,queue}:Pick<Props,'client'>&{queue:Exclude<Queue,'schedule_inbox'>}) {
+function Archive({client,queue,sites,filter,select}:Pick<Props,'client'>&{
+  queue:Exclude<Queue,'schedule_inbox'>,sites:Site[],filter:string,select:(id:string)=>void
+}) {
   const [data,setData]=useState<Request[]|null>()
-  const [filter,select]=useState('')
   const [version,bump]=useState(0)
   useEffect(()=>{
     let live=true
     client.rpc(queue).then(({data,error})=>{if(live)setData(error?null:data)})
     return ()=>{live=false}
   },[client,version,queue])
-  const sites=new Map(data?.map(d=>[d.site,d.outlet]))
-  const active=sites.has(filter)?filter:''
-  const requests=data?.filter(d=>!active||d.site===active)
+  const requests=data?.filter(d=>!filter||d.site===filter)
   return <>
     <div className="intro">
-      <label>Outlet<select value={active} onChange={e=>select(e.target.value)}>
+      <label>Outlet<select value={filter} onChange={e=>select(e.target.value)}>
         <option value="">Semua outlet</option>
-        {[...sites].map(([id,name])=><option key={id} value={id}>{name}</option>)}
+        {sites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
       </select></label>
       <button className="plain" onClick={()=>bump(v=>v+1)}>Muat ulang</button>
     </div>
@@ -212,7 +213,7 @@ function Archive({client,queue}:Pick<Props,'client'>&{queue:Exclude<Queue,'sched
       <h2>{queue==='schedule_decisions'?'Keputusan terbaru · '+requests.length:requests.length+' pengajuan menunggu'}</h2>}
     {requests?.map(d=>queue==='account_inbox'?<article className="panel account" key={d.person}>
       <h2>{d.name} · {d.position}</h2><p>{d.outlet} · {[d.profile?'Perubahan profil':'',d.device?'Perangkat absen':''].filter(Boolean).join(' dan ')}</p>
-      <a href={'/profil/tim/detail?id='+d.person}>Tinjau permintaan akun</a>
+      <a href={'/profil/tim/detail?id='+d.person+'&outlet='+d.site}>Tinjau permintaan akun</a>
     </article>:<article className="panel account" key={d.id}>
       <div className="intro"><h2>{d.name} · {d.position}</h2><span className="season">{d.outlet}</span></div>
       <strong>{display(d.day,{dateStyle:'full'})}</strong>

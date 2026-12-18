@@ -1,3 +1,4 @@
+import type { Rights } from '../access/Roles'
 import { ScheduleDialog } from './ScheduleDialog'
 import type { Outlet } from '../people/Directory'
 import { useEffect, useRef, useState } from 'react'
@@ -13,6 +14,7 @@ export type Change=Day & {author:string,review:boolean,ownerOnly:boolean,reason:
 export type Target=Pick<Change,'person'|'day'>
 export const keyOf=(row:Target)=>row.person+'|'+row.day
 export type Team={
+  rights:Rights|null,
   staff:Member[], production:boolean, days:Change[], templates:Template[],
   declined:{person:string,day:string,note:string}[],
   requests:{person:string,name:string,day:string}[]
@@ -214,6 +216,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review}:{
   const filter=review?review.position:position
   const setFilter=review?review.filter:setPosition
   const weekly=!!(edits||review)
+  const readOnly=!!edits&&!team.rights?.planning
   const staff=team.staff.filter(p=>!filter||filter===p.position)
   const dates=weekdays.map((_,i)=>offset(first,i))
   return <section className={weekly?"panel calendar board weekly":"panel calendar board"} aria-label="Jadwal per orang">
@@ -225,7 +228,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review}:{
         {[...new Set(team.staff.map(p=>p.position))].map(p=><option key={p}>{p}</option>)}
       </select>
     </div>
-    {edits&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
+    {edits&&!readOnly&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
     <div className="days">
       {dates.map((day,i)=>weekly?<div key={day} aria-current={day===today?'date':undefined}>
         {weekdays[i]}<strong>{Number(day.slice(-2))}</strong>
@@ -262,7 +265,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review}:{
         const name=entry?labels[choiceOf(entry)]:d?shiftName(d).replace('Shift ','').replace('Hari ',''):'+ Atur'
         const shift=entry??d
         const state=review&&d?review.state(d):entry?'Belum disimpan':d?.status==='draft'?d.review?'Perlu persetujuan':'Draf':d?'Terbit':''
-        return <button key={day} className="team-cell" data-current={current===day} disabled={busy||!!review&&!d}
+        return <button key={day} className="team-cell" data-current={current===day} disabled={busy||readOnly||!!review&&!d}
           data-shift={shift?.kind==='regular'?shift.sessions[0]?.theme:shift?.kind}
           data-status={weekly?state:undefined}
           aria-label={[p.name,display(day),review&&!d?'Kosong':name,state].join(' ')} onClick={()=>edit(target)}>
@@ -273,9 +276,9 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review}:{
   </section>
 }
 
-function Week({site,first,session,dirty,discardChanges,settings}:{
+function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   settings:boolean,
-  site:Site,first:string,session:Props,dirty:{current:string|null},discardChanges:()=>boolean
+  site:Site,first:string,session:Props,refresh:()=>void,dirty:{current:string|null},discardChanges:()=>boolean
 }) {
   const {account,client}=session
   const admin=account.role!=='captain'
@@ -352,8 +355,17 @@ function Week({site,first,session,dirty,discardChanges,settings}:{
   const latest=picked&&heads.get(keyOf(picked))
   const revision=revisionOf(team)
   if (team.production&&!admin) return <p>Jadwal DAPUR Produksi dikelola Admin.</p>
-  if(settings) return team.production?<p className="panel">DAPUR Produksi · Full 08.30–15.30 atau Libur.</p>:
-    <ShiftHours site={site} refreshing={refreshing} templates={team.templates} members={team.staff} session={session} reload={()=>{setRefreshing(true);reload()}}/>
+  if(settings){
+    if(!team.rights?.hours) return <p className="panel">Hanya pengelola yang diizinkan Owner dapat mengubah outlet dan jam shift di sini.</p>
+    return <>
+      <section className="panel account"><OutletSettings site={site} client={client} refresh={refresh}/></section>
+      {team.production?<p className="panel">DAPUR Produksi · Full 08.30–15.30 atau Libur.</p>:
+        <ShiftHours site={site} refreshing={refreshing} templates={team.templates} members={team.staff}
+          session={session} reload={()=>{setRefreshing(true);reload()}}/>}
+    </>
+  }
+  const canPlan=admin||!!team.rights?.planning
+  const canPublish=admin?!!team.rights?.approval:canPlan
   const editorKey=(picked?keyOf(picked):'new')+'|'+revision
   const last=offset(first,6)
   const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
@@ -373,9 +385,11 @@ function Week({site,first,session,dirty,discardChanges,settings}:{
   }
 
   return <>
+    {!canPlan?<p className="panel">Jadwal hanya bisa dilihat. Hubungi Owner untuk izin menyusun jadwal.</p>:
+      !canPublish&&<p className="panel">Anda dapat menyiapkan draf. Penerbitan dan persetujuan memerlukan izin Owner.</p>}
     <div className="actions" id="jadwal-actions">
-      {!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
-      {!pending&&!!published.length&&<button className="plain" disabled={busy} onClick={()=>{
+      {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
+      {canPlan&&!pending&&!!published.length&&<button className="plain" disabled={busy} onClick={()=>{
         const eligible=published.filter(d=>team.staff.find(p=>p.id===d.person)?.kinds.includes(d.kind))
         if(!eligible.length) {setNotice('Tidak ada jadwal yang sesuai dengan izin shift saat ini.');return}
         if(eligible.length!==published.length&&!confirm((published.length-eligible.length)+' jadwal tidak sesuai izin shift saat ini. Salin '+eligible.length+' jadwal lainnya?')) return
@@ -401,7 +415,7 @@ function Week({site,first,session,dirty,discardChanges,settings}:{
       setRefreshing(true)
       reload()
     }}/>
-    {!admin&&picked&&team.staff.some(m=>m.id===picked.person)&&
+    {!admin&&canPlan&&picked&&team.staff.some(m=>m.id===picked.person)&&
       <CaptainShift key={editorKey} team={team} first={first} zone={site.time_zone} target={picked}
         picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entries=>{
           const next={...edits}
@@ -412,7 +426,7 @@ function Week({site,first,session,dirty,discardChanges,settings}:{
           setNotice('')
           setPicked(undefined)
         }}/>}
-    {pending&&<div className="week-save">
+    {canPlan&&pending&&<div className="week-save">
       <button className="primary" disabled={busy} onClick={()=>mutate('save_schedule',{entries:changes},
         changes.length+' draf tersimpan. Periksa status sebelum menerbitkan.',true)}>
         {changes.every(e=>team.staff.some(p=>p.id===e.person&&p.captain))?'Ajukan jadwal':'Simpan draf'} · {changes.length}
@@ -435,26 +449,19 @@ function Week({site,first,session,dirty,discardChanges,settings}:{
               <p>{shiftName(d)} {d.sessions.map(hours).join(' · ')}</p>
               {d.reason&&<p className="muted">{d.reason}</p>}
               <div className="actions">
-                {heads.get(keyOf(d))===d&&
+                {canPlan&&heads.get(keyOf(d))===d&&
                   <button className="plain" disabled={busy} onClick={()=>edit(d)}><Pencil size={15}/>Atur</button>}
-                {draft&&!d.review&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d])}>Terbitkan shift</button>}
-                {draft&&d.review&&admin&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
-                {draft&&((admin&&!d.review)||d.author===account.id)&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d],false)}>Batalkan draf</button>}
+                {canPublish&&draft&&!d.review&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d])}>Terbitkan shift</button>}
+                {canPublish&&draft&&d.review&&admin&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
+                {canPublish&&draft&&((admin&&!d.review)||d.author===account.id)&&<button className="plain" disabled={busy||pending} onClick={()=>decide([d],false)}>Batalkan draf</button>}
               </div>
             </article>
           })}
         </section>
       </details>
     </div>
-    {admin&&!team.production&&team.staff.some(p=>p.captain)&&<section className="panel account">
-      <h2>Izin Split · {site.name}</h2>
-      <p className="muted">Izinkan Captain mengajukan dua sesi dalam satu hari. Setiap jadwal tetap perlu persetujuan.</p>
-      {team.staff.filter(p=>p.captain).map(p=><label key={p.id}>
-        <input type="checkbox" checked={p.kinds.includes('split')} disabled={busy}
-          onChange={e=>mutate('set_split_permission',{person:p.id,enabled:e.target.checked},'Izin Split diperbarui.')}/> {p.name}
-      </label>)}
-    </section>}
-    {admin&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR · {site.name}</a>}
+    {account.role==='owner'&&<a href={'/profil/tim/akses?outlet='+site.id}>Hak akses &amp; izin Split · {site.name}</a>}
+    {admin&&team.rights?.attendance&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR · {site.name}</a>}
   </>
 }
 
@@ -472,7 +479,7 @@ export function WeekNav({first,move,captain=true}:{first:string,move:(day?:strin
   </div>
 }
 
-export function Roster(session:Props & {settings?:boolean,initialSite?:string|null}) {
+export function Roster(session:Props & {settings?:boolean,initialSite?:string|null,initialDate?:string}) {
   const settings=!!session.settings
   const dirty=useRef<string|null>(null)
   function discardChanges() {
@@ -486,7 +493,7 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
   const [version,update]=useState(0)
   const [failed,setFailed]=useState(false)
   const site=sites.find(s=>s.id===id)??sites.find(s=>s.id===account.outlet_id)??sites[0]
-  const [selected,select]=useState<string>()
+  const [selected,select]=useState(session.initialDate?monday(session.initialDate):undefined)
   const first=selected??monday(localDay(new Date(),site?.time_zone??account.time_zone))
   useEffect(()=>{
     let cancelled=false
@@ -520,9 +527,9 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
           {!settings&&!captain&&<label>Tanggal dalam pekan<input type="date" value={first} onChange={e=>{if(e.target.value)move(monday(e.target.value))}}/></label>}
         </div>
         {!settings&&<WeekNav first={first} move={move} captain={captain}/>}
-        {settings?<OutletSettings key={site.id} site={site} client={client} refresh={refresh}/>:!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
+        {!settings&&!captain&&<p className="muted">Waktu lokal · {site.time_zone}</p>}
       </section>
-      <Week settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first}/>
+      <Week refresh={refresh} settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first}/>
       {settings&&<nav className="actions" aria-label="Jadwal outlet">
         <a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR</a>
         <a href={'/jadwal/tim?outlet='+site.id}>Jadwal tim</a>

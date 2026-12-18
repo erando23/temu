@@ -5,13 +5,17 @@ select no_plan();
 insert into businesses(id,name) values ('10000000-0000-4000-8000-000000000009','Usaha lain');
 insert into outlets(id,business_id,name) values ('10000000-0000-4000-8000-000000000000','10000000-0000-4000-8000-000000000009','Outlet lain');
 
+-- A legacy grant can still be revoked, but must never open payroll.
+insert into permissions(business_id,outlet_id,employee_id,custom_role,action)
+select business_id,'10000000-0000-4000-8000-000000000001',id,'Pengolah','team_pay' from employees
+where id='10000000-0000-4000-8000-000000000004';
 set local role authenticated;
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000003","session_id":"10000000-0000-4000-8000-000000000003"}';
 select is(public.can_access('team_pay', '10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000002'), false, 'Captain tidak melihat gaji tim');
 select is(can_access('team_roster','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),true,'Captain dapat melihat tim sendiri');
 select is(can_access('team_roster','10000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000006'),false,'Captain tidak lintas outlet');
 select is(can_access('team_roster','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000006'),false,'Subjek tidak dapat menyamar di outlet lain');
-select is(can_access('own_slip','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003'),true,'Captain dapat melihat slip sendiri');
+select is(can_access('own_slip','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000003'),false,'Captain tidak melihat slip sendiri');
 select is(can_access('own_slip','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),false,'Slip orang lain ditolak');
 select is((select name from my_account()),'Bayu','Identitas dari subjek JWT');
 select is((select count(*) from outlets),1::bigint,'RLS outlet');
@@ -32,8 +36,8 @@ select throws_ok($$select change_employment('10000000-0000-4000-8000-00000000000
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000005","session_id":"10000000-0000-4000-8000-000000000005"}';
 select is(can_access('team_pay','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),true,'Owner melihat nominal dalam bisnis');
 select is(can_access('unknown','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),false,'Aksi tak dikenal ditolak');
-select lives_ok($$select set_permission('10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','Pengolah','team_pay',true)$$,'Owner memberi peran khusus untuk satu outlet');
-select lives_ok($$select set_permission('10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','Pengolah','team_pay',true)$$,'Peran tambahan pada Captain');
+select throws_ok($$select set_permission('10000000-0000-4000-8000-000000000004','10000000-0000-4000-8000-000000000001','Pengolah','team_pay',true)$$,'42501',null,'Owner tidak dapat membagikan akses gaji');
+select throws_ok($$select set_permission('10000000-0000-4000-8000-000000000003','10000000-0000-4000-8000-000000000001','Pengolah','team_pay',true)$$,'42501',null,'Owner tidak dapat membagikan akses gaji');
 select lives_ok($$select configure_outlet('10000000-0000-4000-8000-000000000008','Kenanga','Asia/Makassar','08:00','22:00','Dapur','DP')$$,'Pengaturan outlet dan bisnis');
 select is((select name from outlets where id='10000000-0000-4000-8000-000000000008'),'Kenanga','Nama outlet tersimpan');
 select is((select nik_prefix from businesses),'DP','Awalan NIK dapat diatur');
@@ -42,7 +46,7 @@ set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000003","ses
 select is(can_access('team_pay','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),false,'Peran tambahan tidak membuka nominal bagi Captain');
 
 set local request.jwt.claims='{"sub":"10000000-0000-4000-8000-000000000004","session_id":"10000000-0000-4000-8000-000000000004"}';
-select is(can_access('team_pay','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),true,'Admin berizin');
+select is(can_access('team_pay','10000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000002'),false,'Izin lama tidak membuka gaji untuk Admin');
 select is(can_access('team_pay','10000000-0000-4000-8000-000000000007','10000000-0000-4000-8000-000000000006'),false,'Izin terbatas satu outlet');
 select lives_ok($$select change_employment('10000000-0000-4000-8000-000000000002','transfer',(now() at time zone 'Asia/Jakarta')::date,'10000000-0000-4000-8000-000000000007')$$,'Pindah dengan tanggal efektif');
 select is((select outlet_id from placements where employee_id='10000000-0000-4000-8000-000000000002' and ends_on is null),'10000000-0000-4000-8000-000000000007'::uuid,'Satu penempatan aktif');

@@ -9,7 +9,7 @@ import { useAction } from '../account/account'
 import './attendance.css'
 
 type Code={qr:string,outlet:string,zone:string,serverTime:string,seconds:number}
-type Outlet={id:string,name:string,lat:number|null,lng:number|null,radius:number|null,seconds:number|null,minutes:number,grace:number}
+type Outlet={restricted?:boolean,id:string,name:string,lat:number|null,lng:number|null,radius:number|null,seconds:number|null,minutes:number,grace:number}
 
 function useCode(client?:SupabaseClient,site?:string) {
   const [credential,setCredential]=useState('')
@@ -151,8 +151,9 @@ export function Rules({client,initialSite}:{client:SupabaseClient,initialSite:st
           {outlets.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
         </select></label>
       </section>
-      <Settings key={outlet.id} client={client} outlet={outlet}
-        update={next=>setOutlets(items=>items.map(o=>o.id===next.id?next:o))}/>
+      {outlet.restricted?<p className="panel">Aturan absensi dan QR di {outlet.name} memerlukan izin Owner.</p>:
+        <Settings key={outlet.id} client={client} outlet={outlet}
+          update={next=>setOutlets(items=>items.map(o=>o.id===next.id?next:o))}/>}
       <div className="actions">
         <a href={'/profil/kehadiran?outlet='+outlet.id}>Kehadiran tim</a>
         <a href={'/jadwal/jam?outlet='+outlet.id}>Outlet &amp; jam shift</a>

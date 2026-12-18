@@ -24,21 +24,23 @@ function render(role: string, path = '/', canReadRoster = false) {
 test('tautan direktori sesuai peran', () => {
   expect(render('employee')).not.toContain('/profil/tim')
   expect(render('employee','/',true)).not.toContain('/jadwal/tim')
-  expect(render('captain')).not.toContain('/profil/tim')
-  for (const role of ['owner','admin']) expect(render(role)).toContain('/profil/rekonsiliasi')
+  const home=render('captain')
+  expect(home).toContain('Absen saya')
+  expect(home).toContain('/profil/kehadiran')
+  expect(home).toContain('/jadwal/tim')
+  expect(home).not.toMatch(/Kalender mingguan|Kelola outlet|Persetujuan|\/profil\/tim/)
+  for (const role of ['owner','admin']) expect(render(role)).toContain('Memuat ringkasan')
   for (const role of ['employee','captain']) expect(render(role)).not.toContain('Rekap absensi')
   expect(render('employee','/profil/rekonsiliasi')).toContain('Akses dibatasi')
   expect(render('captain','/jadwal')).toContain('/jadwal/tim')
   for (const path of ['/jadwal/jam','/jadwal/persetujuan']) {
-    expect(render('admin')).toContain(path)
-    expect(render('owner')).toContain(path)
     expect(render('captain',path)).toContain('Akses dibatasi')
     expect(render('employee',path)).toContain('Akses dibatasi')
   }
   expect(render('captain')).not.toContain('/profil/tim/baru')
-  expect(render('admin')).toContain('/profil/tim/baru')
+  expect(render('admin')).not.toContain('/profil/tim/baru')
   expect(render('admin')).not.toContain('/profil/tim/akses')
-  expect(render('owner')).toContain('/profil/tim/akses')
+  expect(render('owner')).not.toContain('/profil/tim/akses')
 })
 
 test('tautan langsung dibatasi untuk pemilik izin', () => {
@@ -48,8 +50,10 @@ test('tautan langsung dibatasi untuk pemilik izin', () => {
 })
 
 test('izin daftar tim hanya membuka daftar baca untuk karyawan', () => {
-  expect(render('employee','/',true)).toContain('/profil/tim')
-  expect(render('employee','/',true)).not.toContain('/profil/tim/baru')
+  expect(render('employee','/',true)).not.toContain('/profil/tim')
+  expect(render('employee','/profil',true)).toContain('/profil/tim')
+  expect(render('employee','/profil')).not.toContain('/profil/tim')
+  expect(render('employee','/profil',true)).not.toContain('/profil/tim/baru')
   expect(render('employee','/profil/tim',true)).toContain('Memuat tim')
   expect(render('employee','/profil/tim')).toContain('Akses dibatasi')
   for (const page of ['akses','detail','baru','status','pindah','outlet']) {
@@ -60,6 +64,6 @@ test('izin daftar tim hanya membuka daftar baca untuk karyawan', () => {
 test('Owner membuka tim tanpa instruksi absen', () => {
   const home = renderToStaticMarkup(createElement(Page, {url:new URL('http://localhost/hari-ini'),now:new Date(),
     ...context('owner'),hour:8,theme:'rimbun',owner:true,management:createElement(Directory,{client,role:'owner'})}))
-  expect(home).toContain('/profil/tim/akses')
+  expect(home).toContain('Muat ulang beranda')
   expect(home).not.toMatch(/Captain|Belum ada jadwal|Shift hari ini/)
 })

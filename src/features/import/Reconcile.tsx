@@ -15,6 +15,7 @@ const labels={verified:'Terverifikasi',pending:'Belum dimulai',review:'Perlu dip
 
 export default function Reconcile({client,account,url,today,initialDate}:Props&{url:URL,today:string,initialDate?:string}) {
   const personal=url.pathname==='/jadwal/riwayat'
+  const fromHome=personal&&url.searchParams.get('dari')==='beranda'
   const daily=!personal&&account.role==='captain'
   const [date,setDate]=useState(initialDate??today)
   const requested=url.searchParams.get('bulan')??''
@@ -34,7 +35,7 @@ export default function Reconcile({client,account,url,today,initialDate}:Props&{
   },[client,month,site,version])
   const rows=data?.sessions.filter(s=>!daily||s.workDate===date)
   return <>
-    <a href={personal?'/jadwal':'/profil/kehadiran'+(daily?'?tanggal='+date:'')}>← {personal?'Jadwal saya':'Kehadiran tim'}</a>
+    <a href={fromHome?'/hari-ini':personal?'/jadwal':'/profil/kehadiran'+(daily?'?tanggal='+date:'')}>← {fromHome?'Beranda':personal?'Jadwal saya':'Kehadiran tim'}</a>
     <h1>{personal?'Riwayat hadir':'Tinjau kehadiran'}</h1>
     <section className="panel team account monitor">
       {!personal&&<strong>{account.outlet}</strong>}

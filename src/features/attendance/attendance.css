@@ -6,7 +6,25 @@
 .scan p[role=status] svg { vertical-align: middle; margin-right: .35rem }
 .scan summary { cursor: pointer; font-size: .9rem; font-weight: 700 }
 .hero .scan .primary { margin-top: 0; width: 100% }
-.scan video { width: 100%; max-height: 38dvh; object-fit: contain; background: #081811; border-radius: 12px }
+.scan-camera { position:relative; overflow:hidden; border-radius:14px; background:#081811 }
+.scan-camera video { display:block; width:100%; max-height:38dvh; object-fit:contain }
+.scan-guide { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none }
+.scan-guide div {
+  width:min(62%,25dvh); aspect-ratio:1; border-radius:14px;
+  border:2px solid white; box-shadow:0 0 0 60vmax #00171147, inset 0 0 8px #0004;
+}
+.scan-guide svg { color:var(--lime); background:var(--deep); padding:.4rem; border-radius:50% }
+.scan-progress,.scan-receipt { padding:.8rem; border-radius:14px; background:var(--deep); font-size:.88rem }
+.scan-progress { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.6rem }
+.scan-progress span,.scan-receipt { display:flex; gap:.45rem; align-items:center; font-weight:700 }
+.scan-progress span { font-size:.82rem }
+.scan-progress svg { width:18px; height:18px }
+.scan-progress [data-ready=true],.scan-receipt svg { color:var(--lime) }
+.scan-progress small { grid-column:1/-1; font-size:.8rem }
+.scan-receipt { gap:.7rem; background:var(--soft); color:var(--ink) }
+.scan-receipt svg { color:var(--accent) }
+.scan-receipt small { display:block; font-size:.8rem; font-weight:550; margin-top:.12rem }
+.scan-receipt strong { font-variant-numeric:tabular-nums }
 .qr-screen { min-width: 0; text-align: center; justify-items: center; width: min(100%,34rem) }
 .qr-screen canvas { max-width: 100% }
 .qr-screen form { width: 100%; text-align: start }
@@ -32,6 +50,10 @@
 .daily-total p { color: var(--muted); font-size: .8rem }
 .daily-total button { gap: .35rem }
 .check-filters { grid-template-columns: repeat(3,minmax(0,1fr)); gap: .25rem }
+.check-filters:has(:nth-child(4)) { grid-template-columns: repeat(4,minmax(0,1fr)) }
+@media(max-width:440px) {
+  .check-filters:has(:nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
 .check-filters button {
   font-weight: 700; border-radius: 12px; font-size: .83rem; min-height: 44px;
   padding: .25rem; border: 1px solid var(--line); background: var(--surface);

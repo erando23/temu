@@ -1,10 +1,10 @@
 import {temuFetch} from '../../app/temuFetch'
 import { useEffect, useRef, useState } from 'react'
-import { CircleCheck, ScanLine } from 'lucide-react'
+import { CircleCheck, MapPin, ScanLine } from 'lucide-react'
 import type { Id, Instant } from '../../../supabase/functions/_shared/types'
 import type { Props } from '../account/account'
 import type { Session } from '../schedule/session'
-import { timeText } from '../schedule/pattern'
+import { display, timeText } from '../schedule/pattern'
 import './attendance.css'
 
 import { locate, type PositionSample } from './location'
@@ -22,7 +22,7 @@ const messages:Record<string,string>={
   weak_location:'Sinyal GPS lemah. Dekati area terbuka lalu coba lagi.',
   outside_radius:'Lokasi di luar radius outlet. Pastikan kamu berada di outlet yang benar.',
   session:'Sesi sudah berubah atau belum dibuka. Periksa Jadwal.',
-  device:'Gunakan peramban terdaftar. Periksa Perangkat saya di Profil.',
+  device:'Gunakan peramban terdaftar. Buka Perangkat absen di Profil.',
   wrong_outlet:'QR untuk outlet lain. Pindai QR di outlet tempatmu bertugas.',
   expired_qr:'QR kedaluwarsa. Pindai QR baru di layar outlet.',
   invalid_qr:'QR tidak dikenali. Pindai QR di layar outlet.',
@@ -82,22 +82,24 @@ async function readCamera(video:HTMLVideoElement, signal:AbortSignal) {
   }
 }
 
-const receiptTime=(r:Receipt,s:Session)=>timeText(r.receivedAt,s.zone)
-
 export function Scan({active,session,receipt,refresh,stale,review}:{
   active:Session,session:Props,receipt?:Receipt,refresh:()=>void,stale:boolean,review:boolean
 }) {
   const [phase,setPhase]=useState<'ready'|'scan'|'send'|'selfie'>('ready')
+  const [qrRead,setQrRead]=useState(false)
+  const [located,setLocated]=useState(false)
   const [problem,setProblem]=useState('')
   const [saved,setSaved]=useState<Receipt>()
   const [challenge,setChallenge]=useState(false)
   const [selfie,setSelfie]=useState<string>()
   const [available,setAvailable]=useState(false)
+  const panel=useRef<HTMLDivElement>(null)
   const video=useRef<HTMLVideoElement>(null)
   const current=useRef<AbortController|null>(null)
   const proof=receipt??saved
+  const helper=session.account.role==='captain'?'Admin':'Captain'
   useEffect(()=>{
-    if (phase==='scan'||phase==='selfie') video.current?.parentElement?.scrollIntoView({block:'center'})
+    if (phase==='scan'||phase==='selfie') panel.current?.scrollIntoView({block:'center'})
   },[phase])
   useEffect(()=>{
     function cancel() {
@@ -150,9 +152,20 @@ export function Scan({active,session,receipt,refresh,stale,review}:{
     const timer=setTimeout(()=>cancel(messages.timeout),45000)
     signal.addEventListener('abort',()=>clearTimeout(timer),{once:true})
     setProblem('')
+    setQrRead(false)
+    setLocated(false)
     setPhase('scan')
     try {
-      const [qr,location]=await Promise.all([readCamera(video.current!,signal),locate()])
+      const [qr,location]=await Promise.all([
+        readCamera(video.current!,signal).then(value=>{
+          if(value&&!signal.aborted) setQrRead(true)
+          return value
+        }),
+        locate().then(sample=>{
+          if(!signal.aborted) setLocated(true)
+          return sample
+        }),
+      ])
       if (signal.aborted || !qr) return
       clearTimeout(timer)
       if (!navigator.onLine) return cancel(messages.network)
@@ -184,29 +197,44 @@ export function Scan({active,session,receipt,refresh,stale,review}:{
 
   const reload=<button className="primary" onClick={refresh}>Muat ulang jadwal</button>
   if (proof) return <div className="scan">
-    <p role="status"><CircleCheck size={18} aria-hidden/> Absen masuk tercatat pukul {receiptTime(proof,active)}</p>
-    <p>{review||challenge?'Bukti masuk perlu diperiksa Captain.':'Kamu tidak perlu memindai lagi untuk sesi ini.'}</p>
+    <div className="scan-receipt" role="status">
+      <CircleCheck size={25} aria-hidden/>
+      <div>
+        <strong>Absen masuk tercatat pukul {timeText(proof.receivedAt,active.zone)}</strong>
+        <small>{display(active.workDate,{day:'numeric',month:'short',year:'numeric'})} · {session.account.outlet}</small>
+        <small>{review||challenge?'Perlu diperiksa '+helper:proof.status==='recorded'?'QR dan lokasi diterima':'Menunggu verifikasi'}</small>
+      </div>
+    </div>
     {stale?reload:<a className="primary" href={'/jadwal?tanggal='+active.workDate}>Lihat bukti</a>}
   </div>
-  if (!session.account.registered) return <a className="primary" href="/profil">Daftarkan peramban untuk absen</a>
-  return <div className="scan">
-    <video muted playsInline ref={video} hidden={phase!=='scan'&&phase!=='selfie'}
-      aria-label={phase==='selfie'?'Kamera selfie':'Kamera pemindai QR'} data-testid={phase==='scan'?'pemindai':undefined}/>
+  if (!session.account.registered) return <a className="primary" href="/profil">Daftarkan perangkat untuk absen</a>
+  return <div className="scan" ref={panel}>
+    <div className="scan-camera" hidden={phase!=='scan'&&phase!=='selfie'}>
+      <video muted playsInline ref={video}
+        aria-label={phase==='selfie'?'Kamera selfie':'Kamera pemindai QR'} data-testid={phase==='scan'?'pemindai':undefined}/>
+      {phase==='scan'&&<div className="scan-guide" aria-hidden>
+        {qrRead?<CircleCheck size={48}/>:<div/>}
+      </div>}
+    </div>
     {phase==='selfie'?<>
       <p>Pastikan wajahmu terlihat. Hanya Owner yang bisa membuka foto ini.</p>
       <button className="primary" disabled={!available} onClick={capture}>Ambil selfie</button>
       <button className="primary" onClick={()=>cancel(messages.selfie_required)}>Batal</button>
     </>:phase==='scan'?<>
-      <p role="status">Arahkan kamera ke QR di layar outlet. Lokasi diperiksa sekali.</p>
+      <div className="scan-progress" role="status" aria-atomic="true">
+        <span data-ready={qrRead}>{qrRead?<CircleCheck aria-hidden/>:<ScanLine aria-hidden/>}{qrRead?'QR terbaca':'Pindai QR'}</span>
+        <span data-ready={located}>{located?<CircleCheck aria-hidden/>:<MapPin aria-hidden/>}{located?'GPS siap':'Mencari lokasi'}</span>
+        <small>{qrRead?'Tunggu lokasi terbaca. Tidak perlu memindai lagi.':'Arahkan kamera ke QR outlet. Absen dikirim otomatis.'}</small>
+      </div>
       <button className="primary" onClick={()=>cancel()}>Batal</button>
-    </>:phase==='send'?<p role="status">Memeriksa QR…</p>:<>
-      {problem&&<p role="alert">{problem}</p>}
+    </>:phase==='send'?<p role="status">Memeriksa QR dan lokasi di outlet…</p>:<>
+      {problem&&<p role="alert">{problem.replace('Captain',helper)}</p>}
       {selfie&&<p>Selfie siap dikirim bersama QR berikutnya.</p>}
       {stale?reload:challenge&&!selfie?<button className="primary" onClick={front}>Buka kamera depan</button>:
         problem!==messages.location_rejected&&<button className="primary" onClick={scan}><ScanLine aria-hidden size={20}/>{selfie?'Pindai QR baru':problem?'Coba lagi':'Pindai QR untuk absen'}</button>}
       {selfie&&<button className="primary" onClick={()=>{setSelfie(undefined);setProblem(messages.selfie_required)}}>Hapus selfie</button>}
-      {problem&&<details><summary>Bantuan Captain</summary>
-        <p>Temui Captain dan sebutkan jam kejadian serta kendalanya.</p>
+      {problem&&<details><summary>Bantuan {helper}</summary>
+        <p>Temui {helper} dan sebutkan jam kejadian serta kendalanya.</p>
       </details>}
     </>}
   </div>
