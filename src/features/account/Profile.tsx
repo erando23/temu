@@ -87,16 +87,18 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
     save('review_registration',{kind,approve,request_id},(kind==='device'?'Perangkat':'Profil')+(approve?' disetujui.':' ditolak.'))
   }
   return <div className="account review">
+    {!data&&!notice&&<p className="muted">Memuat data akun…</p>}
     {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
     {data && <>
-      <h2>Data diri</h2>
+      <details open={!!data.profile_request}><summary>Data diri</summary>
       {data.profile?<ContactDetails data={data.profile}/>:<p className="muted">Belum dilengkapi.</p>}
       {data.profile_request && data.pending_profile && <>
         <strong>Usulan perubahan</strong><ContactDetails data={data.pending_profile}/>
         <div className="actions"><button className="primary" disabled={busy} onClick={()=>review('profile',true)}>Setujui profil</button>
           <button className="plain" disabled={busy} onClick={()=>review('profile',false)}>Tolak profil</button></div>
       </>}
-      <h2>Perangkat absen</h2>
+      </details>
+      <details open={!!data.device_request}><summary>Perangkat absen</summary>
       <p>{data.active?'Ada peramban terdaftar.':'Belum ada peramban aktif.'}</p>
       {data.device_request && <>
         <p>Pastikan pemohon adalah pemilik akun. Persetujuan akan mencabut akses absen peramban lama.</p>
@@ -106,7 +108,8 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
       {data.active && <button className="plain" disabled={busy} onClick={()=>{
         if (confirm('Cabut akses absen dan batalkan pengajuan perangkat?')) save('revoke_device',{},'Perangkat dicabut.')
       }}>Cabut akses perangkat</button>}
-      <h2>Dokumen pribadi</h2>
+      </details>
+      <details><summary>Dokumen pribadi</summary>
       <Downloads client={client} id={person} data={data}/>
       <form className="account" onSubmit={e=>{
         e.preventDefault()
@@ -118,6 +121,7 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
         </label>)}
         <button className="primary" disabled={busy}>Simpan persyaratan</button>
       </form>
+      </details>
     </>}
   </div>
 }

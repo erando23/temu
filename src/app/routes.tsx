@@ -60,6 +60,7 @@ export function Page({url,now,hour,timeZone,name,outlet,position,theme,profile,m
     case '/profil/tim':
     case '/profil/tim/outlet':
     case '/profil/tim/detail':
+    case '/profil/tim/edit':
     case '/profil/tim/baru':
     case '/profil/tim/pindah':
     case '/profil/tim/status':

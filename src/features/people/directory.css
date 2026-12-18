@@ -27,3 +27,36 @@
 @media (min-width: 740px) {
   .team { width: min(100%, 46rem) }
 }
+
+.team.people { padding: .9rem; gap: .8rem }
+.people-toolbar { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: .6rem }
+.people-toolbar .primary { min-height: 46px; padding: .5rem .85rem; font-size: .94rem }
+.people-search, .password-field { position: relative }
+.people-search svg { position: absolute; left: .85rem; top: 50%; transform: translateY(-50%); color: var(--muted) }
+.team .people-search input[type=search] { margin: 0; padding-left: 2.5rem; border-color: var(--line); background: var(--canvas) }
+.people-tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--soft); border-radius: 15px; padding: 4px }
+.people-tabs button { min-height: 44px; background: transparent; border: none; border-radius: 12px; color: var(--forest); font-weight: 700 }
+.people-tabs [aria-pressed=true] { background: var(--forest); color: white }
+.people-row { display: grid; grid-template-columns: minmax(0,1fr) 44px; align-items: center; gap: .45rem }
+.people-row + .people-row { border-top: 1px solid var(--line) }
+.people-row:has(.row-arrow) .person-link { grid-area: 1 / 1 / 2 / -1; padding-right: 44px }
+.row-arrow { grid-area: 1 / 2; justify-self: center; color: var(--muted); pointer-events: none }
+.person-link, .employee-card .identity { display: flex; align-items: center; gap: .8rem; overflow-wrap: anywhere }
+.person-link { padding: .8rem 0; text-decoration: none; color: var(--ink) }
+.monogram, .person-pencil { display: grid; place-items: center; background: var(--soft); color: var(--forest) }
+.monogram { flex: none; width: 40px; height: 40px; border-radius: 50%; font-size: .86rem; font-weight: 750 }
+.person-link small { display: block; color: var(--muted); font-size: .84rem; font-weight: 500; margin-top: .15rem }
+.person-link em { display: inline-block; background: var(--soft); font-size: .76rem; font-style: normal; font-weight: 650; color: var(--forest); padding: .15rem .45rem; border-radius: 8px; margin: .3rem .3rem 0 0 }
+.person-pencil { min-height: 44px; border-radius: 14px }
+.employee-card > dl { margin: 0; display: grid; gap: .6rem; font-size: .92rem }
+.employee-card > dl div { display: grid; grid-template-columns: auto 1fr; gap: .75rem }
+.employee-card > dl dt { color: var(--muted) }
+.employee-card > dl dd { margin: 0; text-align: right; font-weight: 650; overflow-wrap: anywhere }
+.person-actions { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem }
+.person-actions a { flex: 1 0 auto; text-align: center; padding: .75rem; font-size: .95rem }
+.employee-card .review { gap: 0; padding-top: 0; border: 0 }
+.employee-card .review details { border-top: 1px solid var(--line) }
+.employee-card .review summary { display: list-item; padding: .85rem 0; cursor: pointer; font-weight: 700 }
+.employee-card .review details[open] > * + * { margin-top: .6rem }
+.team .password-field input:not([type=checkbox]) { padding-right: 3rem }
+.password-field button.plain { position: absolute; bottom: 1px; right: 1px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0 }

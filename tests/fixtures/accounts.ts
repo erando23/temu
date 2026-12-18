@@ -73,7 +73,9 @@ const fixture = base.extend<{}, {accounts:Accounts,extraWorkers:number,suite:str
         const result = await cleanup.remove(files.data.map(f=>fresh.id+'/'+f.name))
         if (result.error) throw result.error
       }
-      sql(`delete from private.attendance_locks where employee_id in (${ids});
+      sql(`create temporary table fixture_users on commit drop as
+          select id from employees where business_id='${business}';
+        delete from private.attendance_locks where employee_id in (${ids});
         delete from private.time_proposals where author_id in (${ids});
         delete from private.p208_logs where employee_id in (${ids});
         delete from private.p208_batches where imported_by in (${ids});
@@ -91,7 +93,7 @@ const fixture = base.extend<{}, {accounts:Accounts,extraWorkers:number,suite:str
         delete from employees where business_id='${business}';
         delete from outlets where business_id='${business}';
         delete from businesses where id='${business}';
-        delete from auth.users where id in (${ids});`)
+        delete from auth.users where id in (select id from fixture_users);`)
     }
   },{scope:'worker'}],
 })
