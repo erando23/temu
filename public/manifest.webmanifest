@@ -1,0 +1,15 @@
+{
+  "name": "Temu",
+  "short_name": "Temu",
+  "lang": "id",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f5f8f5",
+  "theme_color": "#075345",
+  "icons": [
+    { "src": "/temu-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/temu-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/temu.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

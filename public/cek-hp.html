@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><title>Temu · Cek perangkat</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#074c3f">
+<link rel="icon" href="/temu.svg"><style>
+*{box-sizing:border-box}body{margin:0;color:#103f35;background:#eef5f0;font:16px/1.5 system-ui,sans-serif}main{width:min(100%,510px);padding:20px;margin:3vh auto}section,header{padding:24px;border-radius:24px}header{color:white;background:radial-gradient(ellipse at right top,#397b5b,#075345 70%);position:relative;overflow:hidden}header:after{content:'';position:absolute;width:130px;height:130px;border-radius:50%;background:#f6ec9e;top:-30px;right:-20px;box-shadow:0 0 0 16px #fbefaa24,0 0 0 34px #fbefaa17}strong{display:flex;align-items:center;gap:8px;font-size:1.5rem;letter-spacing:-.05em}h1{font-size:1.8rem;line-height:1.14;letter-spacing:-.05em;margin:34px 0 12px}p{margin:0}section{margin-top:16px;background:white;border:1px solid #d6e5d8}h2{font-size:1.18rem;letter-spacing:-.03em;margin:0 0 8px}button{background:#085344;color:white;border:0;padding:14px 12px;border-radius:14px;font:inherit;font-weight:650;display:block;width:100%;margin-top:12px}button:disabled{opacity:.7}small{display:block;font-size:.88rem;line-height:1.55;color:#45605a}output{font-size:.94rem;display:block;margin-top:8px}video{width:100%;background:#093b34;border-radius:15px;max-height:265px;margin-top:12px}a{color:inherit}
+</style></head>
+<body><main><header><strong><img width="34" height="34" alt="" src="/temu.svg">Temu</strong><h1>Cek perangkat</h1><p>Pastikan kamera dan lokasi di HP siap untuk absen masuk.</p></header>
+<section><h2>Kamera dan GPS</h2><small>Pemeriksaan berjalan di perangkat ini. Foto dan koordinat tidak dikirim ke server. Tidak ada absensi yang dicatat.</small>
+<video playsinline muted hidden></video><button id="cam">Coba kamera belakang</button><output id="cs" role="status"></output>
+<button id="gps">Periksa akurasi GPS</button><output id="gs" role="status"></output></section>
+<section><h2>Absensi dan jadwal tim</h2><small><a href="/masuk">Masuk ke Temu</a> untuk melihat jadwal atau memindai QR outlet.</small></section></main>
+<script>
+const video=document.querySelector('video'),cam=document.querySelector('#cam'),cs=document.querySelector('#cs'),gs=document.querySelector('#gs'),gps=document.querySelector('#gps')
+let timer
+function stop(){clearTimeout(timer);if(video.srcObject)video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;video.hidden=true;cam.textContent='Coba kamera belakang'}
+window.addEventListener('pagehide',stop)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+cam.onclick=async()=>{
+ if(video.srcObject)return stop()
+ cam.disabled=true
+ try{
+  video.srcObject=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}})
+  if(document.hidden)return stop()
+  video.hidden=false
+  await video.play()
+  cam.textContent='Tutup kamera'
+  cs.textContent='Kamera siap. Pratinjau berhenti otomatis setelah 15 detik.'
+  timer=setTimeout(stop,15000)
+ }catch{stop();cs.textContent='Periksa izin kamera pada peramban, lalu coba lagi.'}finally{cam.disabled=false}
+}
+gps.onclick=()=>{
+ gps.disabled=true;gs.textContent='Mencari lokasi…'
+ function fail(){gs.textContent='Nyalakan GPS dan izinkan akses lokasi, lalu coba lagi.';gps.disabled=false}
+ if(!navigator.geolocation)return fail()
+ navigator.geolocation.getCurrentPosition(p=>{
+ gs.textContent='Lokasi terbaca dengan akurasi sekitar '+Math.ceil(p.coords.accuracy)+' meter.';gps.disabled=false
+ },fail,{enableHighAccuracy:true,timeout:15000,maximumAge:0})
+}
+</script></body></html>

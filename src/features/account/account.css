@@ -1,0 +1,69 @@
+.entrance {
+  display: grid; place-items: center; padding: clamp(.8rem,4vw,3rem);
+  background: radial-gradient(ellipse at top left,var(--soft),transparent 70%),var(--canvas);
+}
+.door {
+  width: min(100%,58rem); min-width: 0; background: var(--surface); overflow: hidden;
+  border: 1px solid var(--line); border-radius: 28px; box-shadow: 0 20px 70px #17352810;
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1.14fr);
+}
+.vista {
+  position: relative; isolation: isolate; overflow: hidden; min-height: 33rem;
+  background: var(--forest); padding: clamp(1.2rem,4vw,2.5rem);
+}
+.vista .landscape { width: 100%; height: min(100%,34rem) }
+.vista .brand { color: white; font-size: 1.9rem; width: fit-content }
+.vista .brand img { border-radius: 12px; box-shadow: 0 0 0 1px #ffffff80 }
+.access,.account { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr); align-content: start; min-width: 0 }
+.access { padding: clamp(1.4rem,5vw,3.5rem); align-content: center; gap: 1.55rem }
+.access h1 + p { margin-top: .55rem }
+.account label { font-weight: 700; font-size: .89rem }
+.account input:not([type=checkbox]),.input-line {
+  display: block; width: 100%; min-width: 0; background: var(--surface); font-size: 1rem; font-weight: 500;
+  border: 1px solid var(--muted); border-radius: 12px; padding: .8rem; margin-top: .45rem;
+}
+.account .input-line { display: flex; align-items: center; gap: .75rem; padding: 0 .9rem; color: var(--muted) }
+.account .input-line input { width: 100%; border: none; margin: 0; padding-inline: 0; color: var(--ink) }
+.input-line.password { margin-top: -.55rem }
+.input-line svg { width: 18px }
+.account .input-line:focus-within { outline: 2px solid var(--accent); outline-offset: 2px }
+.input-line input:focus { outline: 0 }
+.account input[type=checkbox] { width: 1.1rem; height: 1.1rem; vertical-align: middle; accent-color: var(--accent) }
+.account input[type=file] { font-size: .88rem }
+.access progress { accent-color: var(--accent); height: .55rem; width: 100%; margin: .7rem 0 1rem }
+.access .primary { min-height: 3.1rem; margin-top: .35rem }
+.plain,.account h2,.actions { display: flex; align-items: center; gap: .6rem }
+.plain,.account summary {
+  color: var(--accent); font-size: .9rem; font-weight: 750; cursor: pointer;
+  border: none; background: transparent; padding: 0; min-height: 42px; justify-content: center;
+}
+.plain:hover,.account summary:hover { text-decoration: underline }
+.plain:disabled,.primary:disabled { opacity: .65; cursor: progress }
+.profile-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(19rem,100%),1fr)); gap: 1.25rem }
+.profile-grid .plain,.review .plain { justify-self: start }
+.actions { flex-wrap: wrap }
+.account.review { border-top: 1px solid var(--line); padding-top: 1rem }
+.account.review h2 { margin-top: .65rem }
+.account [role=alert],.access [role=alert] { color: #992c17; font-size: .9rem }
+@media(max-width:48rem) {
+  .door { grid-template-columns: minmax(0,1fr); max-width: 28rem; border-radius: 21px }
+  .vista { min-height: clamp(7rem,30vw,10rem); display: flex; align-items: center }
+  .vista .landscape { width: 88%; height: 100% }
+  .vista .brand { font-size: 1.55rem }
+  .access { padding: clamp(1.15rem,5vw,2rem); gap: 1.2rem }
+}
+@media(min-width:48.01rem) {
+  .vista .birds { display: none }
+  .vista::before {
+    content: ''; position: absolute; inset: 0; z-index: -1;
+    background: radial-gradient(ellipse 80% 33% at top left,var(--forest) 5%,transparent 95%);
+  }
+}
+.bar nav.owner-tabs { grid-template-columns: repeat(2,minmax(0,1fr)) }
+.owner-home .team-links { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr)); gap: 1rem }
+.owner-home .team-links h2 { grid-column: 1/-1 }
+.owner-home .team-links a {
+  padding: 1.4rem; border-radius: 15px; display: flex; align-items: center; gap: .7rem;
+  background: var(--soft); color: var(--forest); text-decoration: none;
+}
+.owner-home .team-links a:hover { text-decoration: underline }

@@ -1,0 +1,146 @@
+:root {
+  font-family: 'Plus Jakarta Sans Variable', 'Segoe UI', sans-serif;
+  line-height: 1.55;
+  color: #153b33;
+  background: #f4f8f5;
+  --ink: #153b33;
+  --forest: #075345;
+  --accent: #076351;
+  --muted: #526f67;
+  --soft: #e2f3e9;
+  --line: #dce8e2;
+  --surface: white;
+  --canvas: #f4f8f5;
+  --lime: #cefa89;
+  --glow: #ffedb6;
+  --ridge: #87b78e;
+  --hill: #4c946f;
+  --field: #297862;
+  --deep: #033e35;
+}
+[data-theme=senja] {
+  --ink: #47251b;
+  --forest: #71331e;
+  --accent: #963c20;
+  --muted: #795b4e;
+  --soft: #f9ebdd;
+  --line: #e9dbcd;
+  --surface: #fffdfa;
+  --canvas: #f9f4ed;
+  --lime: #ffe0ab;
+  --glow: #ffe3a2;
+  --ridge: #e59363;
+  --hill: #c76e46;
+  --field: #a94c2e;
+  --deep: #51271f;
+}
+* { box-sizing: border-box }
+body, h1, h2, p { margin: 0 }
+body { overflow-wrap: anywhere }
+h1, h2 { line-height: 1.25; letter-spacing: -.04em }
+h1 { font-size: clamp(1.4rem, 3vw, 2rem); font-weight: 800 }
+h2 { font-size: 1.05rem }
+a { color: var(--accent); font-weight: 700 }
+button, input, textarea, select { color: inherit; font: inherit }
+button { cursor: pointer }
+button:disabled { cursor: default }
+svg { flex: none }
+:focus-visible { outline: 3px solid #e88524; outline-offset: 3px }
+.muted { color: var(--muted); font-size: .9rem }
+.temu { color: var(--ink); min-height: 100dvh; background: var(--canvas) }
+.masthead { background: var(--surface); border-bottom: 1px solid var(--line) }
+.bar, .workspace { width: min(92%, 1120px); margin: auto }
+.bar, .brand, .intro, .season, .bar nav, .bar a, .primary, .week-title,
+.week-title div, .day-note, .install h2, .install-link { display: flex; align-items: center; gap: .6rem }
+.bar, .intro, .week-title { justify-content: space-between; flex-wrap: wrap }
+.bar { min-height: 78px; padding-block: .65rem }
+.brand { font-weight: 800; font-size: 1.65rem; color: var(--forest); letter-spacing: -.06em }
+.clock { font-size: .83rem; font-weight: 700; font-variant-numeric: tabular-nums }
+.bar a { color: var(--muted); padding: .75rem 1rem; font-size: .9rem; border-radius: 14px; text-decoration: none }
+.bar a[aria-current], .bar a:hover, .season, .week-title button:hover,
+.calendar .days button:hover { background: var(--soft); color: var(--accent) }
+.workspace { padding: clamp(22px, 4vw, 54px) 0; display: grid; grid-template-columns: minmax(0,1fr); gap: 1.45rem; align-items: start }
+.intro p { margin-top: .4rem }
+.season { border-radius: 30px; padding: .5rem .9rem; font-size: .8rem; font-weight: 700; gap: .4rem }
+.season svg, .week-title svg { width: 18px; height: 18px }
+.overview { display: grid; grid-template-columns: minmax(0,1.26fr) minmax(0,1fr); gap: 1.35rem }
+.panel, .hero { padding: clamp(1.05rem, 2.2vw, 2rem); border-radius: 22px; min-width: 0 }
+.panel { background: var(--surface); border: 1px solid var(--line); box-shadow: 0 5px 16px #163c2f04 }
+.hero {
+  background: var(--forest); color: white; position: relative; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; align-items: start; justify-content: center;
+  min-height: 18.8rem;
+}
+.landscape { position: absolute; z-index: -1; right: 0; bottom: 0; width: 86%; height: 100% }
+.hero::before {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(90deg, var(--forest) 10%, transparent 75%);
+}
+.eyebrow { display: flex; align-items: center; gap: .5rem; font-weight: 800; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase }
+.eyebrow::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--lime) }
+.hero h2 { text-wrap: balance; font-size: clamp(1.4rem, 2.4vw, 1.95rem); margin: .9rem 0 .55rem; max-width: 62% }
+.hero p { font-size: .9rem; width: min(54%, 18rem) }
+.primary {
+  appearance: none; border: 0; border-radius: 13px; padding: .85rem 1.25rem; justify-content: center;
+  background: var(--forest); color: white; font-size: .92rem; font-weight: 750; text-decoration: none;
+  min-height: 46px; max-width: 100%;
+}
+.hero .primary { background: var(--lime); color: var(--deep); margin-top: 1.6rem }
+.primary:hover { filter: brightness(.95) }
+.calendar { display: grid; align-content: center; gap: 1.25rem }
+.week-title div { gap: 0 }
+.calendar button {
+  padding: 0; background: transparent; border: none; display: grid; place-items: center;
+  font-size: .82rem; font-weight: 600; color: var(--accent); min-height: 40px; border-radius: 12px;
+}
+.week-title button { min-width: 38px; padding-inline: .25rem }
+.days { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px }
+.days button { gap: 3px; padding: .75rem 0; font-size: .78rem; color: var(--muted); font-weight: 550 }
+.days strong { font-size: 1.07rem; color: var(--ink) }
+.days button[aria-current] { box-shadow: inset 0 0 0 1px var(--accent) }
+.calendar .days button[aria-pressed=true] { background: var(--accent); color: white }
+.days button[aria-pressed=true] strong { color: white }
+.day-note { gap: 1rem; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: .93rem }
+.day-note svg { color: var(--accent) }
+.day-note p { margin-top: .2rem; font-size: .83rem }
+.install-link { text-decoration: none }
+.install-link svg:last-child { margin-left: auto }
+.install { display: grid; gap: .65rem }
+.install h2 { margin-top: 1.1rem }
+.install svg { color: var(--accent) }
+@media (max-width: 60rem) {
+  .workspace { padding-bottom: calc(6.8rem + env(safe-area-inset-bottom)) }
+  .bar { min-height: 64px }
+  .bar nav {
+    z-index: 3; position: fixed; bottom: 0; inset-inline: 0;
+    padding: .45rem 2% calc(.45rem + env(safe-area-inset-bottom));
+    background: var(--surface); border-top: 1px solid var(--line);
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px;
+  }
+  .bar a { flex-direction: column; font-size: .72rem; gap: 4px; padding: .45rem 0; text-align: center }
+  .workspace { max-width: 660px; gap: 1.2rem }
+  .overview { grid-template-columns: minmax(0,1fr); gap: 1rem }
+}
+@media (max-width: 34rem) {
+  .brand { font-size: 1.45rem }
+  .brand img { width: 31px; height: 31px }
+  .season { font-size: .73rem; padding: .45rem .6rem }
+  .intro p { font-size: .8rem }
+  .hero { min-height: 15rem }
+  .hero p { font-size: .8rem; width: 58% }
+  .hero h2 { margin-block: .65rem .4rem; max-width: 70% }
+  .hero .primary { margin-top: 1.2rem; padding: .72rem 1rem; font-size: .85rem }
+  .panel, .hero { border-radius: 18px }
+  .calendar { gap: .85rem; padding: .8rem }
+  .calendar h2 { font-size: .95rem }
+  .calendar button { font-size: .74rem }
+  .week-title { gap: 0 }
+  .days strong { font-size: .96rem }
+  .day-note { padding: 1rem .3rem .3rem; gap: .7rem; font-size: .87rem }
+  .day-note p { font-size: .78rem }
+}
+
+@media (max-width: 24rem) {
+  .hero::before { background: linear-gradient(90deg, var(--forest) 12%, color-mix(in srgb, var(--forest) 74%, transparent) 58%, transparent 76%) }
+  .hero h2 { max-width: 60% }
+}

@@ -1,0 +1,19 @@
+.hero .scan { display: grid; min-width: 0; gap: .85rem; width: 100%; margin-top: .95rem }
+.hero .scan p,.hero .scan details {
+  width: 100%; padding: .5rem .7rem; border-radius: 10px; color: white;
+  background: color-mix(in srgb,var(--deep) 90%,transparent);
+}
+.scan p[role=status] svg { vertical-align: middle; margin-right: .35rem }
+.scan summary { cursor: pointer; font-size: .9rem; font-weight: 700 }
+.hero .scan .primary { margin-top: 0; width: 100% }
+.scan video { width: 100%; max-height: 38dvh; object-fit: contain; background: #081811; border-radius: 12px }
+.qr-screen { min-width: 0; text-align: center; justify-items: center; width: min(100%,34rem) }
+.qr-screen canvas { max-width: 100% }
+.qr-screen form { width: 100%; text-align: start }
+.session-row .proof { width: 100%; font-size: .83rem; border-top: 1px solid currentColor; padding-top: .45rem }
+.monitor article { scroll-margin-top: 5rem; gap: .55rem }
+.monitor article h2 { font-size: 1.05rem }
+.monitor summary { color: var(--forest); padding-block: .45rem; cursor: pointer; font-weight: 650 }
+.monitor .team-row span { font-weight: 700 }
+.monitor [role=alert] { color: #822f15; background: #fff1da; border-radius: 12px; padding: .8rem }
+.monitor fieldset { margin-top: .75rem }

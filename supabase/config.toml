@@ -1,0 +1,47 @@
+project_id = "temu-fondasi"
+
+[api]
+port = 55321
+schemas = ["public"]
+[db]
+port = 55322
+shadow_port = 55320
+major_version = 17
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+[studio]
+port = 55323
+[local_smtp]
+port = 55324
+[auth]
+site_url = "http://127.0.0.1:5173"
+enable_signup = false
+minimum_password_length = 8
+[auth.email]
+enabled = true
+enable_confirmations = true
+[auth.rate_limit]
+sign_in_sign_ups = 150
+[edge_runtime]
+policy = "per_worker"
+inspector_port = 55328
+[functions.accounts]
+# The handler verifies the user via Auth, including asymmetric JWTs.
+verify_jwt = false
+
+# check-in passes the caller's bearer token to PostgREST for verification.
+[functions.check-in]
+verify_jwt = false
+
+# The display authenticates with an outlet-scoped, revocable credential.
+[functions.issue-qr]
+verify_jwt = false
+
+# Like check-in, the RPC validates the JWT and live account in PostgREST.
+# p208_context verifies the user JWT before server-side parsing.
+[functions.p208]
+verify_jwt = false
+
+[functions.team-status]
+verify_jwt = false

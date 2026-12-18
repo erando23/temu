@@ -1,0 +1,29 @@
+.team-links, .team-links h2, .team-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .6rem 1.2rem;
+}
+.team-links h2 { margin-right: auto; gap: .5rem }
+.team-links a, .team > a { padding-block: .65rem }
+.team, .team fieldset { display: grid; gap: 1rem; grid-template-columns: minmax(0,1fr) }
+.team fieldset { border: none; padding: 0; margin: 0; min-width: 0 }
+.team label { display: block; font-size: .94rem; font-weight: 650 }
+.team input:not([type=checkbox]), .team select, .team-row button {
+  display: block;
+  border: 1px solid var(--muted);
+  border-radius: 12px;
+  padding: .65rem;
+  margin-top: .3rem;
+  background: var(--surface);
+  font-size: 1rem;
+  font-weight: 500;
+}
+.team input:not([type=checkbox]), .team select { width: 100%; min-width: 0 }
+.team-row { justify-content: space-between; border-top: 1px solid var(--line); padding-top: 1rem }
+.team-row > * { min-width: 0 }
+.team-row span { background: var(--soft); border-radius: 12px; padding: .45rem .7rem; font-size: .9rem }
+.team fieldset:disabled { opacity: .65 }
+@media (min-width: 740px) {
+  .team { width: min(100%, 46rem) }
+}
