@@ -182,3 +182,25 @@
 .week-date:focus-within { outline: 3px solid #e88524; border-radius: 8px }
 .captain-week .week-date input[type=date] { position: absolute; inset: 0; opacity: 0; margin: 0; height: 100%; cursor: pointer }
 .week-date input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; margin: 0; cursor: pointer }
+
+.approval-tabs { display: grid; grid-template-columns: 1fr .8fr 1.55fr; gap: .3rem }
+.approval-tabs .weekday { font-size: .82rem; padding: .5rem .3rem }
+.approvals fieldset { margin: 0; min-width: 0 }
+.approvals .week-controls label:not(.week-date) { white-space: nowrap; display: flex; gap: .6rem; align-items: center }
+.approvals .week-controls select { min-width: 0; flex: 1; margin: 0; padding: .5rem; border-color: var(--line) }
+.approvals .week-save p { margin-bottom: .4rem; font-size: .82rem }
+.approvals .weekly [data-status="Siap"] { --mark: '●'; --mark-color: #14584c }
+.approvals .weekly [data-status="Terbatas"] { --mark: '◆'; --mark-color: #944120 }
+.approvals .team-cell[data-status="Siap"] { border: 1.5px solid var(--accent) }
+.approvals .team-cell[data-status="Terbatas"] { border: 1px dashed #944120 }
+.approvals .team-cell:disabled { cursor: default; color: var(--muted); opacity: .6 }
+.approvals .other-weeks summary { font-size: .82rem; min-height: 0; padding: .35rem 0 }
+.approvals .sheet-heading h2 { min-width: 0 }
+.approvals .batch-list { overflow: auto; max-height: 48dvh; overscroll-behavior: contain }
+.approvals .batch-list label { display: flex; gap: .7rem; padding: .7rem .3rem; border-top: 1px solid var(--line); cursor: pointer }
+.approvals .batch-list input { flex: none; width: 1.3rem; height: 1.3rem }
+.shift-info { display: grid; gap: .15rem; min-width: 0; font-weight: 550 }
+.shift-info small { color: var(--muted); font-size: .8rem }
+@media (max-width: 360px) {
+  .approval-tabs .weekday { font-size: .76rem }
+}

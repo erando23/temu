@@ -1,96 +1,227 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { X } from 'lucide-react'
 import { useAction, type Props } from '../account/account'
-import { display, hours, monday, shiftName, type Day } from './pattern'
+import { display, hours, monday, offset, shiftName, type Day } from './pattern'
+import { localDay } from './session'
+import { Board, keyOf, ScheduleDialog, WeekNav, type Change, type Team } from './Roster'
 
 type Queue='schedule_inbox'|'schedule_decisions'|'account_inbox'
 type Request=Day & {accepted?:boolean,note?:string,reviewer?:string,decided:string,profile?:boolean,device?:boolean,site:string,name:string,position:string,author:string,by:string,reason:string|null,previous:Day|null,ownerOnly:boolean}
+type Site={id:string,name:string,time_zone:string}
 const describe=(day:Day)=>[shiftName(day),...day.sessions.map(hours)].join(' · ')
 
-export function Approvals({client,account}:Props) {
+export function Approvals({client,account,url,initialDate}:Props&{url:URL,initialDate?:string}) {
   const [queue,setQueue]=useState<Queue>('schedule_inbox')
-  const [data,setData]=useState<Request[]>()
+  const [sites,setSites]=useState<Site[]>()
   const [failed,setFailed]=useState(false)
-  const [filter,select]=useState('')
-  const [notice,setNotice]=useState('')
-  const [version,bump]=useState(0)
-  const {run,busy,error}=useAction()
-  const refresh=()=>bump(v=>v+1)
+  const [attempt,retry]=useState(0)
+  const [id,choose]=useState(url.searchParams.get('outlet')||account.outlet_id)
+  const [date,move]=useState(initialDate)
+  const [busy,lock]=useState(false)
   useEffect(()=>{
-    let cancelled=false
-    client.rpc(queue).then(({data,error})=>{
-      if(cancelled) return
+    let live=true
+    client.from('outlets').select('id,name,time_zone').order('name').then(({data,error})=>{
+      if(!live) return
       setFailed(!!error)
-      setData(error?undefined:data)
+      setSites(data??undefined)
     })
-    return ()=>{cancelled=true}
-  },[client,version,queue])
-  function show(next:Queue) {
-    if(next===queue) return
-    setNotice('')
-    select('')
-    setData(undefined)
-    setQueue(next)
+    return ()=>{live=false}
+  },[client,attempt])
+  const site=sites?.find(s=>s.id===id)??sites?.[0]
+  const first=monday(date??localDay(new Date(),site?.time_zone??account.time_zone))
+  return <div className="account roster approvals captain-week">
+    <div className="intro"><h1>Persetujuan jadwal</h1><a href="/jadwal/tim">Jadwal tim</a></div>
+    <div className="approval-tabs" role="group" aria-label="Daftar persetujuan">
+      {([['schedule_inbox','Menunggu'],['schedule_decisions','Selesai'],['account_inbox','Profil & perangkat']] as const).map(([key,label])=>
+        <button className="weekday" key={key} aria-pressed={queue===key} disabled={busy} onClick={()=>setQueue(key)}>{label}</button>)}
+    </div>
+    {queue!=='schedule_inbox'?<Archive key={queue} client={client} queue={queue}/>:
+      failed?<button className="plain" onClick={()=>retry(n=>n+1)}>Outlet belum termuat · Coba lagi</button>:
+      !site?<p>{sites?'Belum ada outlet.':'Memuat outlet…'}</p>:<>
+        <fieldset disabled={busy} className="panel account week-controls">
+          <label>Outlet<select value={site.id} onChange={e=>choose(e.target.value)}>
+            {sites?.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}
+          </select></label>
+          <WeekNav first={first} move={move}/>
+        </fieldset>
+        <ReviewWeek key={site.id+first} site={site} first={first} client={client} account={account} lock={lock}
+          jump={d=>{choose(d.site);move(d.day)}}/>
+      </>}
+    <a href="/profil/kehadiran">Tinjau kehadiran tim</a>
+  </div>
+}
+
+function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'account'>&{
+  site:Site,first:string,jump:(d:Request)=>void,lock:(busy:boolean)=>void
+}) {
+  const [snapshot,setSnapshot]=useState<{team:Team,inbox:Request[]}|null>()
+  const [position,filter]=useState('')
+  const [version,bump]=useState(0)
+  const [notice,setNotice]=useState('')
+  const [picked,open]=useState<Change|'all'>()
+  const [excluded,exclude]=useState<string[]>([])
+  const {run,busy,error}=useAction()
+  const feedback=useRef<HTMLParagraphElement>(null)
+  useEffect(()=>{
+    if(snapshot&&(notice||error)) feedback.current?.focus()
+  },[snapshot,notice,error])
+  function refresh(){setSnapshot(undefined);bump(v=>v+1)}
+  useEffect(()=>{
+    let live=true
+    Promise.all([client.rpc('team_schedule',{site:site.id,first_day:first}),client.rpc('schedule_inbox')])
+      .then(([week,queue])=>{
+        if(live) setSnapshot(week.error||queue.error?null:{team:week.data,inbox:queue.data})
+      })
+    return ()=>{live=false}
+  },[client,site.id,first,version])
+  if(!snapshot) return <>
+    {notice&&<p role="status">{notice}</p>}
+    {error&&<p role="alert">{error}</p>}
+    {snapshot===null?<button className="plain" onClick={refresh}>Pengajuan belum termuat · Coba lagi</button>:<p>Memuat pekan…</p>}
+  </>
+  const {team,inbox}=snapshot
+  const heads=new Map(team.days.map(d=>[keyOf(d),d]))
+  const requests=new Map(inbox.map(d=>[d.id,d]))
+  const members=new Map(team.staff.map(p=>[p.id,p]))
+  const otherWeeks=new Map<string,Request>()
+  for(const d of inbox) if(d.site!==site.id||monday(d.day)!==first) otherWeeks.set(d.site+monday(d.day),d)
+  function restriction(d:Change) {
+    if(d.person===account.id||d.author===account.id) return 'Menunggu pemeriksa lain.'
+    const request=requests.get(d.id)
+    if(d.review&&!request) return 'Pengajuan berubah. Muat ulang pekan.'
+    if(request?.ownerOnly&&account.role!=='owner') return 'Khusus Owner'
+    if(request&&!d.reason&&(request.ownerOnly||!members.get(d.person)?.captain))
+      return 'Shift sudah dimulai atau memiliki bukti. Lengkapi alasan perubahan di Jadwal tim.'
+    return ''
   }
+  const state=(d:Change)=>d.status==='published'?'Terbit':restriction(d)?'Terbatas':'Siap'
+  const visible=[...heads.values()].filter(d=>members.has(d.person)&&
+    (!position||members.get(d.person)?.position===position))
+  const drafts=visible.filter(d=>d.status==='draft')
+  const ready=drafts.filter(d=>!restriction(d))
+  const selected=ready.filter(d=>!excluded.includes(d.id))
+  const detail=picked&&picked!=='all'?picked:undefined
+  const request=detail&&requests.get(detail.id)
+  function decide(items:Change[],note?:string) {
+    if(busy||!items.length||items.some(d=>!ready.includes(d))) return
+    setNotice('')
+    lock(true)
+    void run(async()=>{
+      try {
+        const result=note===undefined
+          ?await client.rpc('publish_schedule',{site:site.id,first_day:first,drafts:items.map(d=>d.id)})
+          :await client.rpc('reject_schedule',{site:site.id,draft:items[0].id,note})
+        if(result.error) throw result.error.code==='P0001'?result.error.message:'Periksa akses dan jadwal terbaru sebelum mencoba lagi.'
+        setNotice(note===undefined?items.length+' draf disetujui dan terbit.':'Pengajuan ditolak. Alasan tersedia untuk pengaju.')
+      } finally {
+        lock(false)
+        open(undefined)
+        exclude([])
+        refresh()
+      }
+    })
+  }
+  function info(d:Change) {
+    const r=requests.get(d.id)
+    const original=r?.previous??team.days.find(p=>p.status==='published'&&p.person===d.person&&p.day===d.day)
+    const by=r?.by??members.get(d.author)?.name
+    return <>
+      {original&&d.status==='draft'&&<small>Semula · {describe(original)}</small>}
+      <span>{describe(d)}</span>
+      {by&&<small>Diajukan oleh {by}</small>}
+      {d.reason&&<small>{d.reason}</small>}
+    </>
+  }
+  return <>
+    {otherWeeks.size>0&&<details className="other-weeks">
+      <summary>Pengajuan lain · {otherWeeks.size}</summary>
+      {[...otherWeeks.values()].map(d=><button className="plain" key={d.id} onClick={()=>jump(d)}>
+        {d.outlet} · {display(monday(d.day))}–{display(offset(monday(d.day),6),{dateStyle:'medium'})}
+      </button>)}
+    </details>}
+    {(notice||error)&&<p ref={feedback} tabIndex={-1} className="feedback" role={error?'alert':'status'}>{error||notice}</p>}
+    <Board team={team} first={first} zone={site.time_zone} heads={heads} busy={busy} reload={refresh}
+      review={{state,position,filter,visible}} edit={t=>open(heads.get(keyOf(t)))}/>
+    {!drafts.length?<p className="muted">Tidak ada draf untuk pilihan ini.</p>:
+      <div className="week-save">
+        {!ready.length&&<p className="muted">Ketuk shift untuk melihat alasan pembatasan.</p>}
+        {ready.length>0&&<button className="primary" disabled={busy} onClick={()=>{exclude([]);open('all')}}>
+          Setujui pekan · {ready.length} draf
+        </button>}
+      </div>}
+    {picked&&<ScheduleDialog close={()=>{if(!busy)open(undefined)}}>
+      <div className="account">
+        <div className="intro sheet-heading">
+          <h2 id="sheet-title">{detail?members.get(detail.person)?.name:'Periksa jadwal'}</h2>
+          <button className="plain" aria-label="Tutup" disabled={busy} onClick={()=>open(undefined)}><X size={20}/></button>
+        </div>
+        {detail?<>
+          <strong>{site.name} · {display(detail.day,{dateStyle:'full'})}</strong>
+          <div className="shift-info">{info(detail)}</div>
+          {detail.status==='published'?<p>Sudah terbit</p>:restriction(detail)?<p>{restriction(detail)}</p>:<>
+            <button className="primary" disabled={busy} onClick={()=>decide([detail])}>Setujui dan terbitkan</button>
+            {request&&<details><summary>Tolak pengajuan</summary>
+              <form className="account" onSubmit={e=>{e.preventDefault();decide([detail],String(new FormData(e.currentTarget).get('note')))}} >
+                <label>Alasan penolakan<input required maxLength={500} name="note"/></label>
+                <button className="plain" disabled={busy}>Tolak dan kirim alasan</button>
+              </form>
+            </details>}
+          </>}
+        </>:<>
+          <strong>{site.name} · {display(first)}–{display(offset(first,6),{dateStyle:'medium'})}</strong>
+          <p>{new Set(selected.map(d=>d.person)).size} karyawan · {selected.length} draf{position&&' · '+position}</p>
+          <div className="batch-list">{ready.map(d=>
+            <label key={d.id}>
+              <input type="checkbox" checked={!excluded.includes(d.id)} disabled={busy}
+                onChange={e=>exclude(e.target.checked?excluded.filter(id=>id!==d.id):[...excluded,d.id])}/>
+              <span className="shift-info">
+                <strong>{members.get(d.person)?.name} · {display(d.day,{weekday:'short',day:'numeric',month:'short'})}</strong>
+                {info(d)}
+              </span>
+            </label>)}</div>
+          <button disabled={busy||!selected.length} className="primary" onClick={()=>decide(selected)}>Setujui dan terbitkan · {selected.length}</button>
+        </>}
+      </div>
+    </ScheduleDialog>}
+  </>
+}
+
+function Archive({client,queue}:Pick<Props,'client'>&{queue:Exclude<Queue,'schedule_inbox'>}) {
+  const [data,setData]=useState<Request[]|null>()
+  const [filter,select]=useState('')
+  const [version,bump]=useState(0)
+  useEffect(()=>{
+    let live=true
+    client.rpc(queue).then(({data,error})=>{if(live)setData(error?null:data)})
+    return ()=>{live=false}
+  },[client,version,queue])
   const sites=new Map(data?.map(d=>[d.site,d.outlet]))
   const active=sites.has(filter)?filter:''
   const requests=data?.filter(d=>!active||d.site===active)
-  function decide(d:Request,note?:string) {
-    setNotice('')
-    void run(async()=>{
-      const {error}=note===undefined
-        ?await client.rpc('publish_schedule',{site:d.site,first_day:monday(d.day),drafts:[d.id]})
-        :await client.rpc('reject_schedule',{site:d.site,draft:d.id,note})
-      refresh()
-      if(error) throw error.code==='P0001'?error.message:'Periksa akses atau muat ulang pengajuan terbaru.'
-      setData(old=>old?.filter(row=>row.id!==d.id))
-      setNotice(d.name+' · '+display(d.day)+(note===undefined?' disetujui dan terbit.':' ditolak. Alasan tersedia untuk pengaju.'))
-    })
-  }
-  return <div className="account roster approvals">
-    <div className="intro"><h1>Persetujuan jadwal</h1><a href="/jadwal/tim">Jadwal tim</a></div>
-    <div className="actions" aria-label="Daftar persetujuan">
-      <button className="weekday" aria-pressed={queue==='schedule_inbox'} disabled={busy} onClick={()=>show('schedule_inbox')}>Menunggu</button>
-      <button className="weekday" aria-pressed={queue==='schedule_decisions'} disabled={busy} onClick={()=>show('schedule_decisions')}>Selesai</button>
-      <button className="weekday" aria-pressed={queue==='account_inbox'} disabled={busy} onClick={()=>show('account_inbox')}>Profil &amp; perangkat</button>
-    </div>
+  return <>
     <div className="intro">
       <label>Outlet<select value={active} onChange={e=>select(e.target.value)}>
         <option value="">Semua outlet</option>
         {[...sites].map(([id,name])=><option key={id} value={id}>{name}</option>)}
       </select></label>
-      <button className="plain" onClick={refresh} disabled={busy}>Muat ulang</button>
+      <button className="plain" onClick={()=>bump(v=>v+1)}>Muat ulang</button>
     </div>
-    {(notice||error)&&<p className="feedback" role={error?'alert':'status'}>{error||notice}</p>}
-    {failed?<p role="alert">Pengajuan belum termuat. Coba muat ulang.</p>:!requests?<p>Memuat pengajuan…</p>:
-      !requests.length?<section className="panel"><h2>{queue==='schedule_decisions'?'Belum ada keputusan':'Tidak ada pengajuan tertunda'}</h2></section>:
+    {data===null?<p role="alert">Pengajuan belum termuat. Coba muat ulang.</p>:!requests?<p>Memuat pengajuan…</p>:
+      !requests.length?<p>{queue==='schedule_decisions'?'Belum ada keputusan':'Tidak ada pengajuan tertunda'}</p>:
       <h2>{queue==='schedule_decisions'?'Keputusan terbaru · '+requests.length:requests.length+' pengajuan menunggu'}</h2>}
-    {requests?.map(d=>{
-      if(queue==='account_inbox') return <article className="panel account" key={d.person}>
-        <h2>{d.name} · {d.position}</h2><p>{d.outlet} · {[d.profile?'Perubahan profil':'',d.device?'Perangkat absen':''].filter(Boolean).join(' dan ')}</p>
-        <a href={'/profil/tim/detail?id='+d.person}>Tinjau permintaan akun</a>
-      </article>
-      const own=account.id===d.author||account.id===d.person
-      return <article className="panel account" key={d.id}>
-        <div className="intro"><h2>{d.name} · {d.position}</h2><span className="season">{d.outlet}</span></div>
-        <strong>{display(d.day,{dateStyle:'full'})}</strong>
-        {d.previous&&<p className="muted">Semula · {describe(d.previous)}</p>}
-        <p className="session-row">{describe(d)}</p>
-        <p>Diajukan oleh {d.by}{d.reason&&' · '+d.reason}</p>
-        {queue==='schedule_decisions'?<div>
-          <strong>{d.accepted?'Disetujui':'Ditolak'} · {d.reviewer}</strong>
-          <p className="muted">{new Date(d.decided).toLocaleString('id-ID',{timeZone:d.zone,dateStyle:'medium',timeStyle:'short',hourCycle:'h23'})}</p>
-          {d.note&&<p>{d.note}</p>}
-        </div>:own?<p>Menunggu pemeriksa lain.</p>:d.ownerOnly&&account.role!=='owner'?<p>Khusus Owner</p>:<>
-          <button className="primary" disabled={busy} onClick={()=>decide(d)}>Setujui dan terbitkan</button>
-          <details><summary>Tolak pengajuan</summary>
-            <form className="account" onSubmit={e=>{e.preventDefault();decide(d,String(new FormData(e.currentTarget).get('note')))}}>
-              <label>Alasan penolakan<input required maxLength={500} name="note"/></label>
-              <button className="plain" disabled={busy}>Tolak dan kirim alasan</button>
-            </form>
-          </details>
-        </>}
-      </article>
-    })}
-    <a href="/profil/kehadiran">Tinjau kehadiran tim</a>
-  </div>
+    {requests?.map(d=>queue==='account_inbox'?<article className="panel account" key={d.person}>
+      <h2>{d.name} · {d.position}</h2><p>{d.outlet} · {[d.profile?'Perubahan profil':'',d.device?'Perangkat absen':''].filter(Boolean).join(' dan ')}</p>
+      <a href={'/profil/tim/detail?id='+d.person}>Tinjau permintaan akun</a>
+    </article>:<article className="panel account" key={d.id}>
+      <div className="intro"><h2>{d.name} · {d.position}</h2><span className="season">{d.outlet}</span></div>
+      <strong>{display(d.day,{dateStyle:'full'})}</strong>
+      <p className="session-row">{describe(d)}</p>
+      <p>Diajukan oleh {d.by}{d.reason&&' · '+d.reason}</p>
+      <div>
+        <strong>{d.accepted?'Disetujui':'Ditolak'} · {d.reviewer}</strong>
+        <p className="muted">{new Date(d.decided).toLocaleString('id-ID',{timeZone:d.zone,dateStyle:'medium',timeStyle:'short',hourCycle:'h23'})}</p>
+        {d.note&&<p>{d.note}</p>}
+      </div>
+    </article>)}
+  </>
 }
