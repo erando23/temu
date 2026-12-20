@@ -94,7 +94,7 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
     if(d.review&&!request) return 'Pengajuan berubah. Muat ulang pekan.'
     if(d.author===account.id&&d.review&&request?.started!==false) return 'Menunggu pemeriksa lain.'
     if(request?.ownerOnly&&account.role!=='owner') return 'Khusus Owner'
-    if(request?.started&&!d.reason)
+    if(request?.started&&d.kind!=='off'&&!d.reason)
       return 'Shift sudah dimulai atau memiliki bukti. Lengkapi alasan perubahan di Jadwal tim.'
     return ''
   }

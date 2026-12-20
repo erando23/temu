@@ -22,6 +22,20 @@ const revisionOf=(team:Team)=>team.days.map(d=>d.id+':'+d.status).sort().join('|
 type Entry=Target & Shift & {choice:Choice,reason:string,expected?:string}
 type Edits=Record<string,Entry>
 
+const choices=Object.keys(labels) as Choice[]
+const kindOf=(id:Choice)=>id==='night'?'regular':id
+function timesFor(team:Team,person:Member,id:Choice){
+  if(person.kinds.includes(kindOf(id))) return slotsFor(team.templates,person.job,id,team.production)
+}
+
+function needsReason(target:Target,sessions:Shift['sessions'],zone:string,published?:Change){
+  const now=new Date()
+  const today=localDay(now,zone)
+  return target.day<today||target.day===today&&(
+    sessions[0].start<=clock(now.toISOString(),zone)||
+    (published&&(!published.sessions.length||Date.parse(published.sessions[0].start)<=+now)))
+}
+
 function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readOnly}:{
   team:Team,target:Target,picked?:Change,pending:Edits,zone:string,children?:ReactNode,readOnly:boolean,
   apply:(entry?:Entry)=>void,close:()=>void
@@ -31,25 +45,18 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
   const current=edit?.choice??(picked&&picked.kind!=='leave'?choiceOf(asShift(picked)):undefined)
   const [reason,write]=useState(edit?.reason??(picked?.status==='draft'?picked.reason??'':''))
   const history=team.days.filter(d=>keyOf(d)===keyOf(target))
-  const slots=(choice:Choice)=>slotsFor(team.templates,person.job,choice,team.production)
-  const options=(Object.keys(labels) as Choice[]).filter(id=>person.kinds.includes(id==='night'?'regular':id))
-  const today=localDay(new Date(),zone)
-  const todayOrEarlier=target.day<=today
+  const slots=(choice:Choice)=>timesFor(team,person,choice)
+  const options=choices.filter(id=>person.kinds.includes(kindOf(id)))
   const reasonInput=useRef<HTMLInputElement>(null)
   const [missing,setMissing]=useState(false)
   function choose(choice:Choice,sessions:Shift['sessions']) {
-    const now=new Date()
-    const date=localDay(now,zone)
     const published=history.find(d=>d.status==='published')
-    const started=target.day<date||target.day===date&&(
-      (sessions[0]?.start??'00:00')<=clock(now.toISOString(),zone)||
-      (published&&(!published.sessions.length||Date.parse(published.sessions[0].start)<=+now)))
-    if(started&&!reason.trim()){
+    if(choice!=='off'&&!reason.trim()&&needsReason(target,sessions,zone,published)){
       setMissing(true)
-      reasonInput.current?.focus()
+      requestAnimationFrame(()=>reasonInput.current?.focus())
       return
     }
-    apply({...target,choice,kind:choice==='night'?'regular':choice,sessions,reason:reason.trim(),expected:picked?.id})
+    apply({...target,choice,kind:kindOf(choice),sessions,reason:choice==='off'?'':reason.trim(),expected:picked?.id})
   }
   return <ScheduleDialog close={close}>
     <div className="account">
@@ -64,9 +71,9 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
         {d.reason&&<p className="muted">{d.reason}</p>}
       </div>)}
       {!readOnly&&<>
-        {(todayOrEarlier||reason)&&<label>Alasan jika shift sudah mulai atau ada bukti
-          <input ref={reasonInput} maxLength={500} value={reason} onChange={e=>{write(e.target.value);setMissing(false)}}/>
-          {missing&&<span role="alert">Isi alasan, lalu pilih shift kembali.</span>}
+        {(missing||reason||history.some(d=>d.status==='published'&&d.day<=localDay(new Date(),zone)&&d.sessions.length>0))&&<label>Alasan jika shift sudah mulai atau ada bukti
+          <input ref={reasonInput} maxLength={500} value={reason} onChange={e=>write(e.target.value)}/>
+          {missing&&!reason.trim()&&<span role="alert">Isi alasan, lalu pilih shift kembali.</span>}
         </label>}
         <div className="shift-options" role="group" aria-label="Pilih shift">
           {options.map(id=>{
@@ -86,8 +93,9 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
   </ScheduleDialog>
 }
 
-export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readOnly=false}:{
+export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readOnly=false,quickApply}:{
   team:Team,first:string,zone:string,heads:Map<string,Change>,edit:(d:Target)=>void,busy:boolean,edits?:Edits,readOnly?:boolean,reload:()=>void
+  quickApply?:(entry:Entry)=>void
   review?:{state:(d:Change)=>string,position:string,filter:(position:string)=>void,visible:Change[]}
 }) {
   const today=localDay(new Date(),zone)
@@ -96,6 +104,20 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
   const setFilter=review?review.filter:setPosition
   const staff=team.staff.filter(p=>!filter||filter===p.position)
   const dates=weekdays.map((_,i)=>offset(first,i))
+  const [quick,setQuick]=useState<Choice>()
+  const options=quickApply?choices.filter(id=>staff.some(p=>timesFor(team,p,id))):[]
+  const active=quick&&options.includes(quick)?quick:undefined
+  function pick(target:Target,person:Member,filled:boolean){
+    // Existing shifts always open the editor, even when a shortcut is active.
+    if(!filled&&quickApply&&active){
+      const sessions=timesFor(team,person,active)
+      if(sessions&&(active==='off'||!needsReason(target,sessions,zone))){
+        quickApply({...target,choice:active,kind:kindOf(active),sessions,reason:''})
+        return
+      }
+    }
+    edit(target)
+  }
   const counts=new Map<string,number>()
   const rows=staff.map(person=>{
     const cells=dates.map(day=>{
@@ -125,14 +147,24 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
         {[...new Set(team.staff.map(p=>p.position))].map(p=><option key={p}>{p}</option>)}
       </select>
     </div>
-    {staff.length>0&&edits&&!readOnly&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
+    {staff.length>0&&edits&&!readOnly&&!quickApply&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
     <div className="week-key">
       {[...counts].map(([state,count])=><span key={state} data-status={state}>{state} {count}</span>)}
     </div>
-    <div className="days">
-      {dates.map((day,i)=><div key={day} aria-current={day===today?'date':undefined}>
-        {weekdays[i]}<strong>{Number(day.slice(-2))}</strong>
-      </div>)}
+    <div className="week-heading">
+      {options.length>0&&<>
+        <div className="quick-shifts" role="group" aria-label="Isi cepat">
+          {options.map(id=><button key={id} type="button" disabled={busy} aria-pressed={active===id}
+            data-shift={id==='regular'?'Rimbun':id==='night'?'Senja':id}
+            onClick={()=>setQuick(active===id?undefined:id)}>{labels[id]}</button>)}
+        </div>
+        <small aria-live="polite">{active?'Ketuk + untuk '+labels[active]+'. Ketuk '+labels[active]+' lagi untuk selesai.':'Pilih shift untuk isi cepat atau ketuk tanggal.'}</small>
+      </>}
+      <div className="days">
+        {dates.map((day,i)=><div key={day} aria-current={day===today?'date':undefined}>
+          {weekdays[i]}<strong>{Number(day.slice(-2))}</strong>
+        </div>)}
+      </div>
     </div>
     {!team.staff.length&&<p>Belum ada anggota tim pada pekan ini.</p>}
     {rows.map(({person:p,cells})=><div className="member" key={p.id}>
@@ -144,7 +176,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
         <button key={target.day} className="team-cell" disabled={busy||(!shift&&(readOnly||!!review))}
           data-shift={shift?.kind==='regular'?shift.sessions[0]?.theme:shift?.kind}
           data-status={state}
-          aria-label={[p.name,display(target.day),name||emptyLabel,state].join(' ')} onClick={()=>edit(target)}>
+          aria-label={[p.name,display(target.day),name||emptyLabel,state].join(' ')} onClick={()=>pick(target,p,!!shift)}>
           {name||(review||readOnly?'–':'+')}
         </button>
       )}
@@ -244,6 +276,15 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const last=offset(first,6)
   const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
   const ready=team.days.filter(d=>d.status==='draft'&&!d.review&&d.person!==account.id)
+  function apply(target:Target,entry?:Entry){
+    const next={...edits}
+    if(entry) next[keyOf(target)]=entry
+    else delete next[keyOf(target)]
+    dirty.current=Object.keys(next).length?revision:null
+    setEdits(next)
+    setNotice('')
+    setPicked(undefined)
+  }
   const decide=(days:Change[],approve=true)=>mutate('publish_schedule',{first_day:first,drafts:days.map(d=>d.id),approve},
     approve?'Jadwal terbit.':'Draf dibatalkan.')
   const name=(id:string)=>team.staff.find(p=>p.id===id)?.name??'Anggota tim'
@@ -252,6 +293,9 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     {!canPlan?<p className="panel">Jadwal hanya bisa dilihat. Hubungi Owner untuk izin menyusun jadwal.</p>:
       !canPublish&&<p className="panel">Anda dapat menyiapkan draf. Penerbitan dan persetujuan memerlukan izin Owner.</p>}
     <div className="actions" id="jadwal-actions">
+      {admin&&canPublish&&!pending&&<a className="plain acc-link" href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>
+        ACC jadwal{team.days.some(d=>d.status==='draft')?' · '+team.days.filter(d=>d.status==='draft').length+' draf':''}
+      </a>}
       {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
     </div>
     {requests.length>0&&<details className="panel week-details"><summary>Menunggu jadwal · {requests.length}</summary>
@@ -261,7 +305,8 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     {team.declined.length>0&&<details className="panel week-details"><summary>Ditolak · {team.declined.length}</summary>
       {team.declined.map(d=><p key={d.day+d.person}>Ditolak · {name(d.person)} · {display(d.day)} — {d.note}</p>)}
     </details>}
-    <Board team={team} first={first} zone={site.time_zone} heads={heads} edit={setPicked} busy={busy} edits={edits} readOnly={!canPlan} reload={()=>{
+    <Board team={team} first={first} zone={site.time_zone} heads={heads} edit={setPicked} busy={busy} edits={edits} readOnly={!canPlan}
+      quickApply={!admin&&canPlan?entry=>apply(entry,entry):undefined} reload={()=>{
       if(pending&&!discardChanges()) return
       if(pending) {setEdits({});setPicked(undefined)}
       setRefreshing(true)
@@ -269,15 +314,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     }}/>
     {picked&&team.staff.some(m=>m.id===picked.person)&&
       <ShiftPicker readOnly={!canPlan} key={editorKey} team={team} zone={site.time_zone} target={picked}
-        picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entry=>{
-          const next={...edits}
-          if(entry) next[keyOf(picked)]=entry
-          else delete next[keyOf(picked)]
-          dirty.current=Object.keys(next).length?revision:null
-          setEdits(next)
-          setNotice('')
-          setPicked(undefined)
-        }}>
+        picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entry=>apply(picked,entry)}>
         {canPublish&&latest?.status==='draft'&&<div className="actions">
           {ready.includes(latest)&&<button className="plain" disabled={busy||pending}
             onClick={()=>{setPicked(undefined);decide([latest])}}>Terbitkan shift</button>}
@@ -353,7 +390,6 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
       {captain&&site&&sites.length===1&&<span className="season">{site.name}</span>}
       {!settings&&!captain&&<div className="actions">
         <a href={site?"/jadwal/jam?outlet="+site.id:"/jadwal/jam"}>Jam shift</a>
-        <a href={site?'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first:'/jadwal/persetujuan'}>Persetujuan jadwal</a>
       </div>}
     </div>
     {failed?<button className="plain" onClick={refresh}>Outlet belum termuat · Coba lagi</button>:site&&<>

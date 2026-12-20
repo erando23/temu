@@ -33,7 +33,7 @@ select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>3
 create temporary table upcoming as select (d->>'id')::uuid id,(d->>'person')::uuid person
   from jsonb_array_elements(team_schedule(pg_temp.uid(1),'2033-01-03')->'days') d;
 select is((select (o->>'pending')::int from jsonb_array_elements(manager_home()->'sites') o
-  where o->>'id'=pg_temp.uid(1)::text),1,'Beranda Admin menghitung pengajuan Captain buatannya');
+  where o->>'id'=pg_temp.uid(1)::text),2,'Beranda Admin menghitung draf biasa dan Captain tanpa jadwal pribadi');
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming))$$,
  '42501',null,'Satu jadwal pribadi membatalkan seluruh persetujuan');
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person=pg_temp.uid(4)))$$,
@@ -46,6 +46,24 @@ select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upco
 select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-10','off','[]',who=>3));
 select is(publish_schedule(pg_temp.uid(1),'2033-01-10',array[(team_schedule(pg_temp.uid(1),'2033-01-10')#>>'{days,0,id}')::uuid]),1,
  'Owner menyetujui jadwal Captain buatannya sebelum mulai');
+select pg_temp.act(3);
+select lives_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-03-17','off','[]'))$$,
+ 'Libur tanpa alasan untuk hari yang telah berlalu');
+create temporary table day_off as select (team_schedule(pg_temp.uid(1),'2025-03-17')#>>'{days,0,id}')::uuid id;
+select throws_ok($$select publish_schedule(pg_temp.uid(1),'2025-03-17',array[(select id from day_off)])$$,
+ '42501',null,'Libur lampau tetap perlu persetujuan');
+select pg_temp.act(4);
+select lives_ok($$select publish_schedule(pg_temp.uid(1),'2025-03-17',array[(select id from day_off)])$$,
+ 'Admin bisa menyetujui Libur tanpa alasan');
+select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-03-18','regular',
+ '[{"start":"07:00","end":"15:00","theme":"Rimbun"}]'))$$,
+ 'P0001','Tuliskan alasan perubahan setelah mulai.','Shift kerja lampau masih memerlukan alasan');
+select pg_temp.act(3);
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-02-07','off','[]'));
+select pg_temp.act(4);
+select is((select o->>'earliest' from jsonb_array_elements(manager_home()->'sites') o
+  where o->>'id'=pg_temp.uid(1)::text),'2033-02-07','Beranda menuju pekan draf biasa dari Captain');
+select pg_temp.act(5);
 select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-01-06','off','[]',reason=>'Koreksi lama',who=>3));
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2025-01-06',array[(team_schedule(pg_temp.uid(1),'2025-01-06')#>>'{days,0,id}')::uuid])$$,
  '42501',null,'Setelah mulai Owner tidak dapat menyetujui koreksi sendiri');
@@ -158,7 +176,7 @@ select is(my_schedule('2030-12-30')#>>'{days,1,kind}','off','Hari libur eksplisi
 select is(my_schedule('2030-12-30')#>>'{days,0,sessions,0,workDate}','2030-12-31','Masuk periode Desember');
 select is((my_schedule('2030-12-30')#>>'{days,0,sessions,0,end}')::timestamptz,'2031-01-01 02:00+07'::timestamptz,'Berakhir Januari');
 select pg_temp.act(3);
-select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-02-03','off','[]'))$$,'P0001',null,'Perubahan lampau perlu alasan');
+select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-02-03','regular','[{"start":"08:00","end":"16:00","theme":"Rimbun"}]'))$$,'P0001','Tuliskan alasan perubahan setelah mulai.','Perubahan shift kerja lampau perlu alasan');
 select lives_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-02-03','split',
  '[{"start":"08:00","end":"12:00","theme":"Rimbun"},{"start":"16:00","end":"20:00","theme":"Senja"}]',null,'Koreksi',3))$$,'Usulan revisi');
 create function pg_temp.pending() returns uuid[] language sql as $$

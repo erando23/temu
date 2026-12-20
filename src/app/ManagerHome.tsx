@@ -147,6 +147,19 @@ function SiteOverview({site,owner}:{site:Summary,owner:boolean}){
   const accountsOnly=!site.rights.approval||(!site.pending&&!!site.accounts)
   const review='/jadwal/persetujuan'+query+(accountsOnly?'&tab=akun':'&tanggal='+(site.earliest||site.day))
   return <>
+    <section className="panel home-tasks" aria-label="Jadwal dan persetujuan">
+      <a href={review} className={site.pending?'pending-approval':undefined}>
+        <ClipboardCheck aria-hidden/>
+        <span><strong>{accountsOnly?'Persetujuan akun':'ACC jadwal'}</strong>
+          <small>{total?[
+            site.pending>0&&site.pending+' jadwal',site.accounts>0&&site.accounts+' akun'
+          ].filter(Boolean).join(' · '):'Tidak ada pengajuan menunggu'}</small>
+        </span>
+        {total>0&&<span className="home-badge" data-alert="true">{total}</span>}
+        <ChevronRight aria-hidden/>
+      </a>
+      <ScheduleLink site={site} query={day}/>
+    </section>
     <section className="home-attendance">
       <a className="home-landscape" href={attendance}>
         <Landscape/>
@@ -155,19 +168,6 @@ function SiteOverview({site,owner}:{site:Summary,owner:boolean}){
           <p>Belum ada sesi terjadwal</p>}
       </a>
       <SessionCounts site={site} attendance={attendance}/>
-    </section>
-    <section className="panel home-tasks" aria-label="Jadwal dan persetujuan">
-      <ScheduleLink site={site} query={day}/>
-      <a href={review}>
-        <ClipboardCheck aria-hidden/>
-        <span><strong>Persetujuan</strong>
-          <small>{total?[
-            site.pending>0&&site.pending+' jadwal',site.accounts>0&&site.accounts+' akun'
-          ].filter(Boolean).join(' · '):'Tidak ada pengajuan menunggu'}</small>
-        </span>
-        {total>0&&<span className="home-badge" data-alert="true">{total}</span>}
-        <ChevronRight aria-hidden/>
-      </a>
     </section>
     <details className="panel home-more">
       <summary><Settings2 size={20} aria-hidden/>Kelola outlet<ChevronDown size={18} aria-hidden/></summary>

@@ -129,10 +129,20 @@
 .captain-week .feedback { position: static }
 .captain-week .weekly { padding: .7rem; gap: .45rem }
 .weekly .muted { font-size: .81rem }
-.weekly .days {
+.weekly .week-heading {
   box-shadow: 0 1px var(--line); position: sticky; top: 0; z-index: 1; background: var(--surface);
   text-align: center; font-size: .75rem; font-weight: 650; color: var(--muted);
 }
+.week-heading small { display: block; font-size: .76rem; font-weight: 500 }
+.quick-shifts { display: flex; gap: .25rem; padding-block: .3rem }
+.quick-shifts button {
+  flex: 1; min-width: 0; padding: .25rem .1rem; min-height: 44px; font-size: .8rem; font-weight: 750;
+  border-radius: .8rem; border: 2px solid transparent; background: var(--chip,#edf1f1); color: var(--text,#425852);
+}
+.quick-shifts button[aria-pressed=true] { border-color: var(--accent); background: var(--forest); color: white }
+.quick-shifts button[aria-pressed=true]::before { content: '✓ '; font-size: .72rem }
+.roster .acc-link { background: var(--soft); padding: .65rem .9rem; border-radius: .85rem; text-decoration: none }
+@media(max-width: 370px) { .quick-shifts button { font-size: .72rem } }
 .weekly .days strong { display: block; font-size: .92rem }
 .weekly .days [aria-current=date] { border-radius: 11px; background: var(--soft) }
 .weekly .member { scroll-margin-block: 5rem 10rem }
