@@ -25,6 +25,30 @@ select throws_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(se
 select pg_temp.act(4);
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'Admin dapat menyetujui jadwal Captain mendatang');
 select pg_temp.act(3);
+-- Upcoming team shifts can be approved by their author. Personal shifts
+-- must still be approved by another manager, even in a weekly batch.
+select pg_temp.act(4);
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>3) ||
+  pg_temp.entry('2033-01-03','off','[]',who=>4) || pg_temp.entry('2033-01-03','off','[]'));
+create temporary table upcoming as select (d->>'id')::uuid id,(d->>'person')::uuid person
+  from jsonb_array_elements(team_schedule(pg_temp.uid(1),'2033-01-03')->'days') d;
+select is((select (o->>'pending')::int from jsonb_array_elements(manager_home()->'sites') o
+  where o->>'id'=pg_temp.uid(1)::text),1,'Beranda Admin menghitung pengajuan Captain buatannya');
+select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming))$$,
+ '42501',null,'Satu jadwal pribadi membatalkan seluruh persetujuan');
+select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person=pg_temp.uid(4)))$$,
+ '42501',null,'Admin tidak menyetujui jadwal pribadi');
+select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person<>pg_temp.uid(4))),2,
+ 'Admin menyetujui jadwal tim dan Captain buatannya sebelum mulai');
+select pg_temp.act(5);
+select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person=pg_temp.uid(4))),1,
+ 'Owner menyetujui jadwal pribadi Admin');
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-10','off','[]',who=>3));
+select is(publish_schedule(pg_temp.uid(1),'2033-01-10',array[(team_schedule(pg_temp.uid(1),'2033-01-10')#>>'{days,0,id}')::uuid]),1,
+ 'Owner menyetujui jadwal Captain buatannya sebelum mulai');
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-01-06','off','[]',reason=>'Koreksi lama',who=>3));
+select throws_ok($$select publish_schedule(pg_temp.uid(1),'2025-01-06',array[(team_schedule(pg_temp.uid(1),'2025-01-06')#>>'{days,0,id}')::uuid])$$,
+ '42501',null,'Setelah mulai Owner tidak dapat menyetujui koreksi sendiri');
 select pg_temp.act(4);
 select set_shift_hours(pg_temp.uid(1),'','regular','[{"start":"08:00","end":"16:00"}]');
 select pg_temp.act(3);

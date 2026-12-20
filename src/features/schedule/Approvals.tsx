@@ -7,7 +7,7 @@ import { ScheduleDialog } from './ScheduleDialog'
 import { Board, keyOf, WeekNav, type Change, type Team } from './Roster'
 
 type Queue='schedule_inbox'|'schedule_decisions'|'account_inbox'
-type Request=Day & {accepted?:boolean,note?:string,reviewer?:string,decided:string,profile?:boolean,device?:boolean,site:string,name:string,position:string,author:string,by:string,reason:string|null,previous:Day|null,ownerOnly:boolean}
+type Request=Day & {accepted?:boolean,note?:string,reviewer?:string,started?:boolean,decided:string,profile?:boolean,device?:boolean,site:string,name:string,position:string,author:string,by:string,reason:string|null,previous:Day|null,ownerOnly:boolean}
 type Site={id:string,name:string,time_zone:string}
 const describe=(day:Day)=>[shiftName(day),...day.sessions.map(hours)].join(' · ')
 
@@ -89,11 +89,12 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
   const otherWeeks=new Map<string,Request>()
   for(const d of inbox) if(d.site!==site.id||monday(d.day)!==first) otherWeeks.set(d.site+monday(d.day),d)
   function restriction(d:Change) {
-    if(d.person===account.id||d.author===account.id) return 'Menunggu pemeriksa lain.'
+    if(d.person===account.id) return 'Jadwal pribadi harus disetujui pengelola lain.'
     const request=requests.get(d.id)
     if(d.review&&!request) return 'Pengajuan berubah. Muat ulang pekan.'
+    if(d.author===account.id&&d.review&&request?.started!==false) return 'Menunggu pemeriksa lain.'
     if(request?.ownerOnly&&account.role!=='owner') return 'Khusus Owner'
-    if(request&&!d.reason&&(request.ownerOnly||!members.get(d.person)?.captain))
+    if(request?.started&&!d.reason)
       return 'Shift sudah dimulai atau memiliki bukti. Lengkapi alasan perubahan di Jadwal tim.'
     return ''
   }
@@ -163,7 +164,7 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
           <div className="shift-info">{info(detail)}</div>
           {detail.status==='published'?<p>Sudah terbit</p>:restriction(detail)?<p>{restriction(detail)}</p>:<>
             <button className="primary" disabled={busy} onClick={()=>decide([detail])}>Setujui dan terbitkan</button>
-            {request&&<details><summary>Tolak pengajuan</summary>
+            {request&&detail.author!==account.id&&<details><summary>Tolak pengajuan</summary>
               <form className="account" onSubmit={e=>{e.preventDefault();decide([detail],String(new FormData(e.currentTarget).get('note')))}} >
                 <label>Alasan penolakan<input required maxLength={500} name="note"/></label>
                 <button className="plain" disabled={busy}>Tolak dan kirim alasan</button>

@@ -243,7 +243,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const editorKey=(picked?keyOf(picked):'new')+'|'+revision
   const last=offset(first,6)
   const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
-  const ready=team.days.filter(d=>d.status==='draft'&&!d.review)
+  const ready=team.days.filter(d=>d.status==='draft'&&!d.review&&d.person!==account.id)
   const decide=(days:Change[],approve=true)=>mutate('publish_schedule',{first_day:first,drafts:days.map(d=>d.id),approve},
     approve?'Jadwal terbit.':'Draf dibatalkan.')
   const name=(id:string)=>team.staff.find(p=>p.id===id)?.name??'Anggota tim'
@@ -279,9 +279,10 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
           setPicked(undefined)
         }}>
         {canPublish&&latest?.status==='draft'&&<div className="actions">
-          {!latest.review&&<button className="plain" disabled={busy||pending}
+          {ready.includes(latest)&&<button className="plain" disabled={busy||pending}
             onClick={()=>{setPicked(undefined);decide([latest])}}>Terbitkan shift</button>}
-          {latest.review&&admin&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
+          {latest.person===account.id&&<p>Jadwal pribadi harus disetujui pengelola lain.</p>}
+          {latest.review&&admin&&latest.person!==account.id&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
           {((admin&&!latest.review)||latest.author===account.id)&&<button className="plain" disabled={busy||pending}
             onClick={()=>{setPicked(undefined);decide([latest],false)}}>Batalkan draf</button>}
         </div>}
