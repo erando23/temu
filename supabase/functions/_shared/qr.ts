@@ -9,14 +9,14 @@ export function respond(status:number, body:unknown) {
   return Response.json(body,{status,headers:cors})
 }
 
-export function post(handle:(body:Record<string,unknown>,authorization:string|null)=>Promise<Response>) {
+export function post(handle:(body:Record<string,unknown>,authorization:string|null,request:Request)=>Promise<Response>) {
   Deno.serve(async request=>{
     if (request.method==='OPTIONS') return new Response(null,{headers:cors})
     if (request.method!=='POST') return respond(405,{error:'method'})
     const body=await request.json().catch(()=>null)
     if (!body || typeof body!=='object') return respond(400,{error:'input'})
     try {
-      return await handle(body,request.headers.get('Authorization'))
+      return await handle(body,request.headers.get('Authorization'),request)
     } catch {
       return respond(503,{error:'network'})
     }

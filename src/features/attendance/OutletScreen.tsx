@@ -11,21 +11,24 @@ import './attendance.css'
 type Code={qr:string,outlet:string,zone:string,serverTime:string,seconds:number}
 type Outlet={restricted?:boolean,id:string,name:string,lat:number|null,lng:number|null,radius:number|null,seconds:number|null,minutes:number,grace:number}
 
+const hosted=import.meta.env.VITE_TEMU_API==='vercel'
+type Screen={credential?:string,mode?:'remember'|'resume'|'forget',confirm?:boolean}
+
 function useCode(client?:SupabaseClient,site?:string) {
-  const [credential,setCredential]=useState('')
+  const [screen,setScreen]=useState<Screen|undefined>(hosted&&!client?{mode:'resume'}:undefined)
   const [code,setCode]=useState<Code>()
   const [problem,setProblem]=useState('')
   const [attempt,retry]=useState(0)
 
   useEffect(()=>{
-    if (!credential&&!site) return
+    if (!screen&&!site) return
     let stopped=false
     let next:number
     let expire:number
     let request:AbortController
     const unavailable=()=>{
       setCode(undefined)
-      setProblem('Periksa koneksi internet layar outlet.')
+      setProblem(screen?.mode==='forget'?'Akses belum terputus. Periksa internet lalu coba lagi.':'Periksa koneksi internet layar outlet.')
     }
     async function load() {
       clearTimeout(next)
@@ -44,17 +47,31 @@ function useCode(client?:SupabaseClient,site?:string) {
           const result=await temuFetch(import.meta.env.VITE_SUPABASE_URL+'/functions/v1/issue-qr',{
             method:'POST',cache:'no-store',signal:current.signal,
             headers:{apikey:import.meta.env.VITE_SUPABASE_KEY,'Content-Type':'application/json'},
-            body:JSON.stringify({credential}),
+            body:JSON.stringify({mode:screen?.mode,credential:screen?.credential}),
           })
           if (stopped || current!==request) return
           if (result.status===403) {
-            setCredential('')
+            if(screen?.mode==='forget') throw Error()
+            setScreen(undefined)
             setCode(undefined)
             setProblem('Kode layar tidak berlaku. Minta kode baru kepada Admin.')
             return
           }
           if (!result.ok) throw Error()
-          qr=await result.json()
+          const data=await result.json()
+          if(stopped||current!==request) return
+          if(data.connected===false){
+            setCode(undefined)
+            setProblem(screen?.confirm?'Browser tidak menyimpan akses. Izinkan cookie atau buka tanpa mencentang Ingat layar.':'')
+            setScreen(undefined)
+            return
+          }
+          if(screen?.mode==='remember'){
+            // Confirm pairing with a fresh request using only the HttpOnly cookie.
+            setScreen({mode:'resume',confirm:true})
+            return
+          }
+          qr=data
         }
         if (stopped || current!==request) return
         const remaining=qr.seconds*1000-(Date.now()-started)
@@ -70,7 +87,14 @@ function useCode(client?:SupabaseClient,site?:string) {
         next=window.setTimeout(load,5000)
       } finally { clearTimeout(limit) }
     }
+    function resume(){
+      if(document.visibilityState==='visible'&&screen?.mode!=='forget'){
+        setCode(undefined)
+        void load()
+      }
+    }
     void load()
+    document.addEventListener('visibilitychange',resume)
     window.addEventListener('offline',unavailable)
     window.addEventListener('online',load)
     return ()=>{
@@ -78,19 +102,20 @@ function useCode(client?:SupabaseClient,site?:string) {
       request?.abort()
       clearTimeout(expire)
       clearTimeout(next)
+      document.removeEventListener('visibilitychange',resume)
       window.removeEventListener('offline',unavailable)
       window.removeEventListener('online',load)
     }
-  },[credential,attempt,client,site,setCredential])
+  },[screen,attempt,client,site])
 
-  return {credential,setCredential,code,setCode,problem,setProblem,retry}
+  return {screen,setScreen,code,setCode,problem,setProblem,retry}
 }
 
 function QRImage({code}:{code:Code}){
   return <>
     <QRCodeCanvas value={code.qr} size={512} style={{width:'min(52dvh, 100%)',height:'auto'}} level="M" marginSize={4} role="img" aria-label={'QR absen '+code.outlet}/>
     <p>Di HP, buka Temu dan pilih Pindai QR untuk absen.</p>
-    <p className="muted">Diperbarui {new Date(code.serverTime).toLocaleTimeString('id-ID',{timeZone:code.zone,hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'short'})}</p>
+    <p className="muted">Diperbarui otomatis · {new Date(code.serverTime).toLocaleTimeString('id-ID',{timeZone:code.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'})}</p>
   </>
 }
 
@@ -102,26 +127,38 @@ function ManagerQR({client,site}:{client:SupabaseClient,site:string}){
   </div>
 }
 
-// Independent entry point. No employee session, menu or privileged key is
-// needed at a kiosk. Keep the display credential in memory only.
+// Dedicated screens never use an employee session. Only the API can read a remembered pairing.
 export function OutletScreen() {
-  const {credential,setCredential,code,setCode,problem,setProblem,retry}=useCode()
+  const {screen,setScreen,code,setCode,problem,setProblem,retry}=useCode()
+  const saved=screen?.mode==='resume'
+  const forgetting=screen?.mode==='forget'
   return <main className="temu entrance">
     <section className="panel account qr-screen">
       <span className="brand"><img src="/temu.svg" width="36" height="36" alt=""/>Temu</span>
       <h1>{code?.outlet??'Layar QR outlet'}</h1>
       {problem&&<p role="alert">{problem}</p>}
-      {!credential?<form className="account" onSubmit={e=>{
+      {!screen?<form className="account" onSubmit={e=>{
         e.preventDefault()
+        const fields=new FormData(e.currentTarget)
         setProblem('')
-        setCredential(String(new FormData(e.currentTarget).get('code')).trim())
+        setScreen({credential:String(fields.get('code')).trim(),mode:fields.has('remember')?'remember':undefined})
       }}>
+        <p>Masukkan kode layar dari Admin atau Owner outlet.</p>
         <label>Kode layar<input required autoComplete="off" type="password" name="code" pattern="[a-f0-9]{32}"/></label>
+        {hosted&&<label className="remember-screen"><input type="checkbox" name="remember"/>
+          <span>Ingat layar ini selama 90 hari<small>Gunakan hanya di perangkat khusus outlet.</small></span>
+        </label>}
         <button className="primary">Tampilkan QR</button>
         <a href="/masuk">Masuk sebagai karyawan</a>
       </form>:<>
-        {code?<QRImage code={code}/>:problem?<button className="primary" onClick={()=>retry(v=>v+1)}>Coba lagi</button>:<p role="status">Memuat QR…</p>}
-        <button className="plain" onClick={()=>{setCredential('');setCode(undefined);setProblem('')}}>Tutup layar</button>
+        {code?<QRImage code={code}/>:problem?<button className="primary" onClick={()=>retry(v=>v+1)}>Coba lagi</button>:
+          <p role="status">{forgetting?'Memutus akses layar…':'Memuat QR…'}</p>}
+        {saved&&code&&<small className="muted">Layar tersimpan di browser ini selama 90 hari.</small>}
+        {!forgetting&&(code||problem)&&<button className="plain" onClick={()=>{
+          setCode(undefined)
+          setProblem('')
+          setScreen(screen.mode?{mode:'forget'}:undefined)
+        }}>{screen.mode?'Lupakan layar ini':'Tutup layar'}</button>}
       </>}
     </section>
   </main>

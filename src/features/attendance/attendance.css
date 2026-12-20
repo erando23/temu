@@ -28,6 +28,9 @@
 .qr-screen { min-width: 0; text-align: center; justify-items: center; width: min(100%,34rem) }
 .qr-screen canvas { max-width: 100% }
 .qr-screen form { width: 100%; text-align: start }
+.remember-screen { display:flex; gap:.7rem; align-items:center; cursor:pointer; background:var(--soft); border-radius:14px; padding:.8rem }
+.remember-screen input { flex:none }
+.remember-screen small { display:block; color:var(--muted); font-weight:500 }
 .session-row .proof { width: 100%; font-size: .83rem; border-top: 1px solid currentColor; padding-top: .45rem }
 .monitor article { scroll-margin-top: 5rem; gap: .55rem }
 .monitor article h2 { font-size: 1.05rem }

@@ -33,7 +33,7 @@ function connect() {
     void client.auth.dispose()
   }}
 }
-const screen = location.pathname==='/layar-qr'
+const screen = ['/layar-qr','/layar-qr/'].includes(location.pathname)
 const initial = !screen && url && key?.startsWith('sb_publishable_') ? connect() : null
 
 export function App() {
