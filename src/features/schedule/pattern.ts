@@ -30,19 +30,3 @@ export function asShift(d:Day):Shift {
     start:clock(s.start,s.zone),end:endTime(s),theme:s.theme,
   }))}
 }
-
-type Options={
-  staff:{id:Id,position:string}[], person:string, position:string,
-  start:DateKey, weekdays:number[], weeks:number, reason:string, days:Day[]
-}
-
-export function plan(o:Options, cycle:Shift[]) {
-  const people=o.staff.filter(p=>(!o.position || p.position===o.position) && (!o.person || p.id===o.person))
-  return people.flatMap(({id:person})=>Array.from({length:o.weeks},(_,week)=>week).flatMap(week=>
-    o.weekdays.map(index=>{
-      const day=offset(o.start,index+7*week)
-      const existing=o.days.filter(d=>d.day===day && d.person===person)
-      return {person,day,reason:o.reason,expected:existing.at(-1)?.id,...cycle[week%cycle.length]}
-    })
-  ))
-}

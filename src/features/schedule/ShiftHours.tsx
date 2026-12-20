@@ -14,8 +14,9 @@ export function choiceOf(s:Shift):Choice {
   if(s.kind==='regular'&&s.sessions[0]?.theme==='Senja') return 'night'
   return s.kind==='leave'?'off':s.kind
 }
-export function slotsFor(templates:Template[],job:string,choice:Choice) {
+export function slotsFor(templates:Template[],job:string,choice:Choice,production=false):Shift['sessions']|undefined {
   if(choice==='off') return []
+  if(production) return choice==='long'?[{start:'08:30',end:'15:30',theme:'Rimbun'}]:undefined
   return (templates.find(t=>t.choice===choice&&t.job===job)??templates.find(t=>t.choice===choice&&!t.job))?.slots
 }
 export const ranges=(slots:Shift['sessions'])=>slots.map(s=>
@@ -24,6 +25,57 @@ export const ranges=(slots:Shift['sessions'])=>slots.map(s=>
 
 const zones:Record<string,string>={'Asia/Jakarta':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}
 const hour=(value:string)=>value.slice(0,5).replace(':','.')
+
+function OutletFields({site}:{site?:Outlet}) {
+  return <>
+    <label>Nama outlet<input name="label" required defaultValue={site?.name} maxLength={80}/></label>
+    <label>Zona waktu<select name="zone" defaultValue={site?.time_zone??'Asia/Jakarta'}>
+      {Object.entries(zones).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+    </select></label>
+    <div className="slot times">
+      <TimeField name="opening" label="Buka" value={site?hour(site.opens_at):''}/>
+      <TimeField name="closing" label="Tutup" value={site?hour(site.closes_at):''} end/>
+    </div>
+  </>
+}
+
+function outletData(form:HTMLFormElement) {
+  const fields=Object.fromEntries(new FormData(form)) as Record<string,string>
+  return {...fields,opening:fields.opening.replace('.',':'),closing:fields.closing.replace('.',':')} as Record<string,string>
+}
+
+export function AddOutlet({client,created}:{client:Props['client'],created:(id:string)=>void}) {
+  const [open,show]=useState(false)
+  return <>
+    <button className="plain" onClick={()=>show(true)}>Tambah outlet</button>
+    {open&&<NewOutlet client={client} close={()=>show(false)} created={created}/>}
+  </>
+}
+
+function NewOutlet({client,created,close}:{client:Props['client'],created:(id:string)=>void,close:()=>void}) {
+  const {busy,error,run}=useAction()
+  return <ScheduleDialog close={()=>{if(!busy)close()}}>
+    <form className="account" onSubmit={e=>{
+      e.preventDefault()
+      const fields=outletData(e.currentTarget)
+      void run(async()=>{
+        if(!fields.label.trim()) throw 'Isi nama outlet.'
+        const {data,error}=await client.rpc('create_outlet',fields)
+        if(error) throw error.code==='P0001'?error.message:'Outlet belum tersimpan. Periksa hak akses dan koneksi.'
+        created(data)
+        close()
+      })
+    }}>
+      <div className="intro"><h2 id="sheet-title">Tambah outlet</h2>
+        <button className="plain" type="button" aria-label="Tutup formulir" disabled={busy} onClick={close}><X/></button>
+      </div>
+      <OutletFields/>
+      <p className="muted">Jam shift masih kosong. Atur setelah outlet tersimpan.</p>
+      {error&&<p role="alert">{error}</p>}
+      <button className="primary" disabled={busy}>Simpan outlet</button>
+    </form>
+  </ScheduleDialog>
+}
 
 export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['client'],refresh:()=>void}) {
   const [loading,setLoading]=useState(false)
@@ -53,11 +105,10 @@ export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['
     {business&&<ScheduleDialog close={close}>
       <form className="account" onSubmit={e=>{
         e.preventDefault()
-        const fields=Object.fromEntries(new FormData(e.currentTarget)) as Record<string,string>
+        const fields=outletData(e.currentTarget)
         void run(async()=>{
           if(!fields.label.trim()||!fields.business_name.trim()) throw 'Isi nama outlet dan nama bisnis.'
-          const {error}=await client.rpc('configure_outlet',{...fields,site:site.id,
-            opening:fields.opening.replace('.',':'),closing:fields.closing.replace('.',':')})
+          const {error}=await client.rpc('configure_outlet',{...fields,site:site.id})
           if(error) throw 'Outlet belum tersimpan. Periksa nama, zona waktu dan koneksi.'
           setBusiness(undefined)
           setNotice('Outlet tersimpan. Acuan shift tetap sama.')
@@ -67,14 +118,7 @@ export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['
         <div className="intro"><h2 id="sheet-title">Edit outlet</h2>
           <button className="plain" type="button" aria-label="Tutup formulir" disabled={busy} onClick={close}><X/></button>
         </div>
-        <label>Nama outlet<input name="label" required defaultValue={site.name} maxLength={80}/></label>
-        <label>Zona waktu<select name="zone" defaultValue={site.time_zone}>
-          {Object.entries(zones).map(([id,label])=><option key={id} value={id}>{label}</option>)}
-        </select></label>
-        <div className="slot times">
-          <TimeField name="opening" label="Buka" value={start}/>
-          <TimeField name="closing" label="Tutup" value={end} end/>
-        </div>
+        <OutletFields site={site}/>
         <p className="muted">Jam operasional terpisah dari jam shift.</p>
         <details className="repeat-days" onInvalidCapture={e=>{e.currentTarget.open=true}}>
           <summary>Data bisnis · semua outlet</summary>

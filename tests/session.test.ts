@@ -44,19 +44,15 @@ it('lintas tahun tetap dihitung sebagai Desember dan tidak memengaruhi libur ber
   expect(themeAt(night,'2027-01-01T02:00:00+07:00',30,zone)).toBe('Rimbun')
 })
 
-import { plan, type Shift } from '../src/features/schedule/pattern'
-const a:Shift={kind:'regular',sessions:[{start:'08:00',end:'16:00',theme:'Rimbun'}]}
-const b:Shift={kind:'off',sessions:[]}
-const staff=[{id:'lina',position:'Kasir'},{id:'ayu',position:'Kasir'},{id:'rio',position:'Dapur'}]
-const options={staff,person:'',position:'Kasir',start:'2030-12-30',weekdays:[0,2],weeks:2,reason:'',days:[]}
-it('pola tetap per jabatan dan hari',()=>{
-  const entries=plan(options,[a])
-  expect(entries).toHaveLength(8)
-  expect(entries.some(e=>e.person==='rio')).toBe(false)
-  expect(entries.filter(e=>e.person==='lina').map(e=>e.day)).toEqual(['2030-12-30','2031-01-01','2031-01-06','2031-01-08'])
-})
-it('rotasi per minggu dan individu',()=>{
-  const entries=plan({...options,person:'ayu'},[a,b])
-  expect(entries.map(e=>e.kind)).toEqual(['regular','regular','off','off'])
-  expect(entries.every(e=>e.person==='ayu')).toBe(true)
+import { slotsFor, type Template } from '../src/features/schedule/ShiftHours'
+it('jam khusus jabatan didahulukan, lalu jam outlet, tanpa jam bawaan',()=>{
+  const templates:Template[]=[
+    {job:'',choice:'regular',slots:[{start:'07:00',end:'14:00',theme:'Rimbun'}]},
+    {job:'kasir',choice:'regular',slots:[{start:'07:30',end:'14:30',theme:'Rimbun'}]},
+  ]
+  expect(slotsFor(templates,'kasir','regular')).toEqual(templates[1].slots)
+  expect(slotsFor(templates,'captain','regular')).toEqual(templates[0].slots)
+  expect(slotsFor(templates,'kasir','night')).toBeUndefined()
+  expect(slotsFor([],'kasir','off')).toEqual([])
+  expect(slotsFor([],'','long',true)).toEqual([{start:'08:30',end:'15:30',theme:'Rimbun'}])
 })

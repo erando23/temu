@@ -33,27 +33,20 @@
 }
 .roster select { width: 100%; margin-top: .45rem; display: block; font-weight: 500; font-size: 1rem }
 .roster .plain { min-width: 42px }
-.roster-grid,.slot { display: grid; gap: 1rem; min-width: 0; align-items: start }
-.slot { grid-template-columns: repeat(auto-fit,minmax(min(8.8rem,100%),1fr)); gap: .65rem }
+.slot { display: grid; min-width: 0; align-items: start; grid-template-columns: repeat(auto-fit,minmax(min(8.8rem,100%),1fr)); gap: .65rem }
 .staff-filters { grid-template-columns: repeat(auto-fit,minmax(min(13rem,100%),1fr)) }
-.roster-grid { grid-template-columns: repeat(2,minmax(0,1fr)) }
 .roster .weekday { padding: .65rem; font-size: .86rem; font-weight: 700 }
 .weekday[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: white }
-.shift { padding-top: 1rem; border-top: 1px solid var(--line) }
-.shift p { margin-top: .4rem; font-variant-numeric: tabular-nums }
 .roster .feedback {
   position: sticky; top: .5rem; z-index: 1; background: var(--soft); color: var(--forest);
   border: 1px solid var(--accent); font-weight: 650; border-radius: 14px; padding: .85rem 1rem;
 }
 .roster .feedback[role=alert] { color: #992c17; background: #fff5ed; border-color: #992c17 }
-.roster #atur { scroll-margin-top: 6rem }
 @media(max-width:60rem) {
-  .roster-grid { grid-template-columns: minmax(0,1fr) }
   .active-session { flex-direction: column; align-items: start; gap: .6rem }
   .active-session p { margin-left: 0 }
 }
 
-#atur summary { cursor: pointer; color: var(--accent); font-weight: 700; padding: .65rem 0 }
 #jadwal-actions { scroll-margin-top: 1rem }
 .roster .board { gap: .45rem }
 .roster .board select { width: auto; max-width: 100%; margin: 0; padding: .45rem; font-size: .85rem; border-color: var(--line) }
@@ -61,15 +54,11 @@
 .board .member { display: grid; align-items: center; gap: .45rem; border-top: 1px solid var(--line); padding-top: .55rem }
 .staff-name { display: flex; align-items: center; gap: .6rem; font-size: .88rem }
 .staff-name span { flex: none; background: var(--soft); color: var(--accent); border-radius: 50%; display: grid; place-items: center; width: 2.15rem; height: 2.15rem; font-size: .72rem; font-weight: 800 }
-.staff-name small,.team-cell small { display: block; font-size: .72rem; font-weight: 550 }
+.staff-name small { display: block; font-size: .72rem; font-weight: 550 }
 .staff-name small { color: var(--muted) }
 .board .team-cell { min-height: 48px; font-weight: 750; text-transform: capitalize; border: 1px solid var(--line); padding: .28rem; line-height: 1.4 }
 .board .team-cell:hover { border-color: var(--accent) }
-.board .team-cell small { text-transform: none }
 @media(max-width:60rem) {
-  .member { grid-template-columns: 1fr minmax(5rem,32%) }
-  .board .team-cell[data-current=false] { display: none }
-  .board .days button { padding-block: .45rem }
   .roster .slot:has([type=date]) { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .roster .slot input[type=date] { padding-inline: .25rem }
 }
@@ -147,13 +136,12 @@
 .weekly .days strong { display: block; font-size: .92rem }
 .weekly .days [aria-current=date] { border-radius: 11px; background: var(--soft) }
 .weekly .member { scroll-margin-block: 5rem 10rem }
-.weekly .team-cell,.weekly .team-cell[data-current=false] {
+.weekly .team-cell {
   display: grid; position: relative; padding: 0; min-height: 46px;
   font-size: .78rem; font-weight: 750; border-radius: 10px; scroll-margin-block: 8rem 10rem;
 }
 .board.weekly .team-cell:not([data-shift]) { font-size: 1.15rem; border-style: dashed; font-weight: 500; background: var(--canvas) }
 .weekly .week-count { margin-left: auto; white-space: nowrap }
-.roster-grid summary[hidden] { display: none }
 .week-key { display: flex; flex-wrap: wrap; justify-content: center; gap: .25rem .8rem; font-size: .74rem; color: var(--muted) }
 .week-key:empty { display: none }
 .weekly [data-status="Belum disimpan"] { --mark: '●'; --mark-color: var(--ink) }
@@ -178,23 +166,24 @@
 .shift-sheet .intro { flex-wrap: nowrap }
 .shift-sheet .intro > div { min-width: 0 }
 .shift-sheet .account { gap: .65rem }
-.shift-sheet .weekday { padding: .25rem 0; font-size: .8rem }
 .shift-sheet .repeat-days { border-block: 1px solid var(--line) }
 .shift-sheet .repeat-days[open] { padding-bottom: .65rem }
 .shift-sheet .shift-options button { min-height: 64px }
 @media(max-width:60rem) {
-  .weekly .member { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; padding-top: .45rem }
+  .weekly .member { grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; padding-top: .3rem }
   .weekly .staff-name { grid-column: 1/-1; margin-bottom: .25rem }
-  .weekly .staff-name span { width: 1.75rem; height: 1.75rem }
+  .weekly .staff-name span { display: none }
+  .weekly .staff-name { overflow-wrap: anywhere }
+  .captain-week .weekly { gap: .3rem }
   .weekly .staff-name div { display: flex; align-items: baseline; flex-wrap: wrap; gap: .1rem .5rem }
-  .weekly .team-cell,.weekly .team-cell[data-current=false] { font-size: clamp(.64rem,2.95vw,.8rem); letter-spacing: -.035em }
+  .weekly .team-cell { font-size: clamp(.64rem,2.95vw,.8rem); letter-spacing: -.035em }
   .week-save { bottom: calc(4.8rem + env(safe-area-inset-bottom)) }
   .shift-sheet { margin: auto 0 0; width: 100%; max-width: none; border-radius: 22px 22px 0 0; padding-bottom: calc(1rem + env(safe-area-inset-bottom)) }
   .shift-sheet .account { max-width: 32rem; margin: auto }
 }
 @media(max-width:370px) {
   .captain-week .weekly { padding-inline: .4rem }
-  .weekly .team-cell,.weekly .team-cell[data-current=false] { font-size: .63rem }
+  .weekly .team-cell { font-size: .63rem }
   .captain-week .week-controls { padding: .25rem .35rem }
   .captain-week .week-date { font-size: .8rem }
   .captain-week .week-controls .plain { min-width: 37px }

@@ -10,6 +10,17 @@ create function pg_temp.work(who int, d text, slots jsonb) returns jsonb languag
  select jsonb_build_array(jsonb_build_object('person',pg_temp.uid(who),'day',d,'kind','regular','sessions',slots))
 $$;
 set local role authenticated;
+select pg_temp.act(2);
+select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$,'42501',null,'Karyawan tidak membuat outlet');
+select pg_temp.act(3);
+select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$,'42501',null,'Captain tidak membuat outlet');
+select pg_temp.act(4);
+select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$,'42501',null,'Admin tidak membuat outlet');
+select throws_ok($$select save_schedule(pg_temp.uid(1),jsonb_build_array(jsonb_build_object('person',pg_temp.uid(2),'day','2032-03-07','kind','regular','choice','regular','sessions','[{"start":"09:00","end":"11:00","theme":"Rimbun"}]'::jsonb)))$$,'P0001',null,'Admin tidak menyimpan pilihan dengan jam yang tidak tersedia');
+select pg_temp.act(5);
+select create_outlet(' Baru ','Asia/Makassar','07:00','21:00');
+select is(team_schedule((select id from public.outlets where name='Baru'),'2032-03-01')->'templates','[]'::jsonb,'Outlet baru milik Owner tanpa jam shift');
+select throws_ok($$select create_outlet('baru','Asia/Jakarta','07:00','21:00')$$,'P0001',null,'Nama outlet tidak boleh sama');
 select pg_temp.act(3);
 select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.work(2,'2032-03-01','[{"start":"09:00","end":"12:00","theme":"Rimbun"}]'))$$,
  'P0001',null,'Tanpa aturan Captain tidak bebas memasukkan jam');
@@ -21,6 +32,11 @@ select throws_ok($$select set_shift_hours(pg_temp.uid(1),'','split','[{"start":"
 select lives_ok($$select set_shift_hours(pg_temp.uid(1),'','night','[{"start":"16:00","end":"24:00"}]')$$,'Malam sampai 24.00');
 select lives_ok($$select set_shift_hours(pg_temp.uid(1),'Kasir','night','[{"start":"17:00","end":"24:00"}]')$$,'Jam khusus Kasir');
 select lives_ok($$select set_shift_hours(pg_temp.uid(7),'','night','[{"start":"19:00","end":"23:00"}]')$$,'Outlet lain');
+select pg_temp.act(5);
+select throws_ok($$select save_schedule(pg_temp.uid(1),
+ jsonb_set(pg_temp.work(2,'2032-03-07','[{"start":"16:00","end":"24:00","theme":"Senja"}]'),'{0,choice}','"night"'))$$,
+ 'P0001','Jam shift berubah atau belum diatur. Muat ulang dan pilih shift kembali.','Jam outlet lama tidak melewati acuan jabatan untuk Owner');
+select is(team_schedule(pg_temp.uid(1),'2032-03-01')->'days','[]'::jsonb,'Draf dengan jam usang tidak tersimpan');
 select pg_temp.act(3);
 select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.work(2,'2032-03-01','[{"start":"16:00","end":"24:00","theme":"Senja"}]'))$$,
  'P0001',null,'Tidak melewati jam jabatan melalui RPC');
