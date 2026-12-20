@@ -88,6 +88,43 @@
   .local-time { grid-template-columns: minmax(0,1fr) }
 }
 
+
+.monitor[data-captain=true] { gap: .55rem; padding: .85rem }
+.monitor[data-captain=true] .intro { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .3rem }
+.monitor[data-captain=true] .intro strong { width: 100%; font-size: .86rem }
+.captain-total { padding: .6rem .75rem }
+.captain-filters { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .4rem }
+.captain-filters button,.captain-tools button {
+  min-height: 44px; border: 1px solid var(--line); background: var(--surface);
+  color: var(--forest); border-radius: 12px; padding: .45rem .55rem; font-size: .82rem; font-weight: 700;
+}
+.captain-filters button { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: .35rem; align-items: center; text-align: left }
+.captain-filters strong { font-size: 1.08rem; font-variant-numeric: tabular-nums }
+.captain-filters [data-state=missing] { color: #833c2b }
+.captain-filters [data-state=late],.check-row [data-state=late] { color: #994210 }
+.captain-filters [data-state=off],.off-row { color: #445781 }
+.captain-filters [aria-pressed=true],.captain-tools [aria-pressed=true] { background: var(--accent); color: white; border-color: var(--accent) }
+.captain-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem }
+.captain-tools small { flex: 1 1 10rem; font-size: .76rem; line-height: 1.4 }
+.captain-tools .people-search + small { flex-basis: 100% }
+.captain-tools .people-search { flex: 1 1 7rem; min-width: 0 }
+.monitor[data-captain=true] .check-row > summary,.off-row {
+  display: grid; align-items: center; gap: .35rem; overflow-wrap: anywhere;
+  grid-template-columns: auto minmax(0,1fr) minmax(5rem,32%) auto;
+  font-size: .9rem; padding-block: .55rem; line-height: 1.3;
+}
+.monitor[data-captain=true] .check-row small,.off-row small { font-size: .75rem; font-weight: 600 }
+.off-row { border-top: 1px solid var(--line) }
+.off-row span { color: var(--ink) }
+.off-row small { display: block; color: var(--muted) }
+.off-row b { text-align: right; font-size: .8rem; grid-column: 3 }
+@media(max-width:375px) {
+  .captain-filters button { font-size: .75rem; padding-inline: .35rem; gap: .2rem }
+}
+@media(min-width:660px) {
+  .captain-filters { grid-template-columns: repeat(4,minmax(0,1fr)) }
+}
+
 .recap .week-controls .recap-site,.recap-search,.recap-tabs,.recap-metrics,.recap-days,.recap-line {
   display: grid; align-items: center; gap: .35rem; font-variant-numeric: tabular-nums;
 }

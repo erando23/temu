@@ -2,7 +2,7 @@ import { it, expect } from 'vitest'
 import type { Receipt } from '../src/features/attendance/Scan'
 import type { Session } from '../src/features/schedule/session'
 import { localTimestamp } from '../src/features/schedule/TimeField'
-import { summary } from '../src/features/attendance/Team'
+import { attendanceStatus, summary, type TeamRow } from '../src/features/attendance/Team'
 
 const split:Session[]=['08','16'].map((hour,i)=>({
   id:hour,employeeId:'Rani',outletId:'Melati',workDate:'2026-12-15',zone:'Asia/Jakarta',
@@ -24,4 +24,17 @@ it('jam masuk mengikuti tanggal outlet yang dipilih, termasuk setelah tengah mal
   fields.set('local_time','17.45.09')
   expect(localTimestamp(fields)).toBe('2026-12-16T17:45:09')
   expect(localTimestamp(fields,'from')).toBeNull()
+})
+
+it('status mengikuti jam sah dan toleransi setiap sesi Split, termasuk absen manual',()=>{
+  const row:TeamRow={...split[0],name:'Rani',receipt:null,incident:null,state:'verified',
+    verifiedAt:'2026-12-15T08:05:00+07:00',lateAfter:'2026-12-15T08:05:00+07:00',
+    risk:null,observedAt:null,hasSelfie:false}
+  expect(attendanceStatus(row)).toBe('verified')
+  expect(attendanceStatus({...row,verifiedAt:'2026-12-15T08:05:01+07:00'})).toBe('late')
+  expect(attendanceStatus({...row,...split[1],verifiedAt:null,state:'pending'})).toBe('pending')
+  expect(attendanceStatus({...row,...split[1],verifiedAt:null,state:'missing'})).toBe('missing')
+  expect(attendanceStatus({...row,state:'review',receipt:twoReceipts[0]})).toBe('review')
+  expect(attendanceStatus({...row,incident:{id:'1',kind:'camera',happenedAt:row.start,reason:'uji',
+    evidence:'',author:'Bayu',approved:null,decision:null,reviewer:null}})).toBe('review')
 })

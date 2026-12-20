@@ -158,6 +158,8 @@ select lives_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2030-12-31'
   '[{"start":"22:00","end":"02:00","theme":"Senja"}]')||pg_temp.entry('2031-01-02','off','[]'))$$,'Draf shift malam dan libur');
 select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2031-01-01','long',
   '[{"start":"01:00","end":"16:00","theme":"Rimbun"}]'))$$,'P0001',null,'Bentrok antar tanggal');
+select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff','[]'::jsonb,'Libur yang belum di-ACC tidak muncul');
+select throws_ok($$select team_status(pg_temp.uid(7),'2031-01-02')$$,'42501',null,'Pemantauan libur terbatas pada outlet Captain');
 create temporary table bundle as select array_agg((d->>'id')::uuid) ids
   from jsonb_array_elements(team_schedule(pg_temp.uid(1),'2030-12-30')->'days') d;
 select pg_temp.act(2);
@@ -166,6 +168,11 @@ select throws_ok('select * from private.work_sessions','42501',null,'Tidak langs
 select pg_temp.act(3);
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2030-12-30',(select ids from bundle))$$,'Terbit sekali per pekan');
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2030-12-30',(select ids from bundle))$$,'P0001',null,'Draf basi ditolak');
+select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff',
+  jsonb_build_array(jsonb_build_object('employeeId',pg_temp.uid(2),'name','Rani','position','Kasir')),
+  'Captain melihat libur yang sudah di-ACC tanpa data pribadi lain');
+select is(team_status(pg_temp.uid(1),'2031-01-02')->'rows','[]'::jsonb,'Libur tidak menambah sesi absen');
+select is(team_status(pg_temp.uid(1),'2030-12-31')->'daysOff','[]'::jsonb,'Libur hanya muncul pada tanggalnya');
 select is(jsonb_array_length(team_schedule(pg_temp.uid(1),'2030-12-30')->'requests'),0,'Pertanyaan selesai');
 select pg_temp.act(4);
 select lives_ok($$select set_open_minutes(pg_temp.uid(1),15)$$,'Admin mengatur jendela');
