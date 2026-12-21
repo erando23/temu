@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
+import { ShareWeek } from './ShareWeek'
 import { useAction, type Props } from '../account/account'
 import { display, hours, monday, offset, shiftName, type Day } from './pattern'
 import { localDay } from './session'
@@ -144,6 +145,7 @@ function ReviewWeek({client,account,site,first,jump,lock}:Pick<Props,'client'|'a
       </button>)}
     </details>}
     {(notice||error)&&<p ref={feedback} tabIndex={-1} className="feedback" role={error?'alert':'status'}>{error||notice}</p>}
+    <ShareWeek team={team} client={client} site={site} first={first} disabled={busy} refresh={refresh}/>
     <Board team={team} first={first} zone={site.time_zone} heads={heads} busy={busy} reload={refresh}
       review={{state,position,filter,visible}} edit={t=>open(heads.get(keyOf(t)))}/>
     {!drafts.length?<p className="muted">Tidak ada draf untuk pilihan ini.</p>:

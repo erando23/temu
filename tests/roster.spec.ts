@@ -288,7 +288,7 @@ test.describe('pengelola',()=>{
     await expect(page.getByRole('alert')).toBeFocused()
     await expect(page.getByRole('alert')).toBeInViewport()
   })
-  test('Captain menyusun Split, Admin menyetujui, pekan berikutnya tetap kosong di HP',async ({page,accounts})=>{
+  test('Captain dapat ACC Split sendiri tanpa menu salin di HP',async ({page,accounts})=>{
     test.setTimeout(60000)
     const manager=accounts.admin.db
     const outlet=(await manager.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
@@ -304,10 +304,10 @@ test.describe('pengelola',()=>{
     await page.getByRole('region',{name:'Jadwal per orang'}).getByRole('button',{name:/Ayu/}).first().click()
     await page.getByRole('button',{name:/Split.*16.30/}).click()
     await expect(page.getByLabel('Mulai sesi 2')).toHaveCount(0)
-    await page.getByRole('button',{name:'Ajukan jadwal'}).click()
+    await page.getByRole('button',{name:'Simpan draf'}).click()
     await expect(page.getByRole('status')).toContainText('tersimpan')
     await expect(page.getByRole('button',{name:/Ayu.*Split.*Perlu persetujuan/})).toBeVisible()
-    await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toBeEnabled()
     const first_day=await page.getByLabel('Tanggal dalam pekan').inputValue()
     const {admin}=accounts
     const site=(await admin.db.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
@@ -322,6 +322,18 @@ test.describe('pengelola',()=>{
     await page.getByRole('button',{name:'Pekan berikutnya'}).click()
     await expect(page.getByRole('button',{name:/Ayu.*Atur/})).toHaveCount(7)
     await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toHaveCount(0)
+    await expect(page.getByText(/Salin dan rotasi/)).toHaveCount(0)
+    const shifts=page.getByRole('region',{name:'Jadwal per orang'}).getByRole('button',{name:/Ayu/})
+    await shifts.nth(1).click()
+    await page.getByRole('button',{name:/Split.*16.30/}).click()
+    await expect(shifts.nth(1)).toHaveAccessibleName(/Split.*Belum disimpan/)
+    await expect(shifts.first()).toHaveAccessibleName(/Atur/)
+    await page.getByRole('button',{name:'Simpan draf'}).click()
+    await expect(shifts.nth(1)).toHaveAccessibleName(/Split.*Perlu persetujuan/)
+    await shifts.nth(1).click()
+    await page.getByRole('button',{name:'ACC jadwal sendiri'}).click()
+    await expect(shifts.nth(1)).toHaveAccessibleName(/Split.*Terbit/)
+    await expect(page.getByRole('button',{name:'Share Jadwal'})).toBeDisabled()
     expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
     await expect(page.getByLabel(/Menit sebelum/)).toHaveCount(0)
   })

@@ -1,5 +1,6 @@
 import type { Rights } from '../access/Roles'
 import { ScheduleDialog } from './ScheduleDialog'
+import { grouped, ShareWeek } from './ShareWeek'
 import type { Outlet } from '../people/Directory'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { CalendarDays, ChevronLeft, ChevronRight, RefreshCw, X } from 'lucide-react'
@@ -13,6 +14,7 @@ export type Change=Day & {author:string,review:boolean,ownerOnly:boolean,reason:
 export type Target=Pick<Change,'person'|'day'>
 export const keyOf=(row:Target)=>row.person+'|'+row.day
 export type Team={
+  required?:string[],
   rights:Rights|null,
   staff:Member[], production:boolean, days:Change[], templates:Template[],
   declined:{person:string,day:string,note:string}[],
@@ -22,10 +24,31 @@ const revisionOf=(team:Team)=>team.days.map(d=>d.id+':'+d.status).sort().join('|
 type Entry=Target & Shift & {choice:Choice,reason:string,expected?:string}
 type Edits=Record<string,Entry>
 
+const copyWeekEnabled=false
 const choices=Object.keys(labels) as Choice[]
 const kindOf=(id:Choice)=>id==='night'?'regular':id
 function timesFor(team:Team,person:Member,id:Choice){
   if(person.kinds.includes(kindOf(id))) return slotsFor(team.templates,person.job,id,team.production)
+}
+
+export function copyWeek(team:Team,previous:Day[],first:string,scope:string,shift:number,today:string):Entry[]{
+  const occupied=new Set(team.days.map(keyOf))
+  const people=new Map(team.staff.filter(p=>!scope||scope==='job:'+p.position||scope==='person:'+p.id).map(p=>[p.id,p]))
+  const start=offset(first,-7)
+  const result:Entry[]=[]
+  for(const source of previous){
+    const member=people.get(source.person)
+    if(!member||source.status!=='published'||source.kind==='leave'||source.day<start||source.day>=first) continue
+    const index=(new Date(source.day).getUTCDay()+6+shift)%7
+    const target={person:member.id,day:offset(first,index)}
+    if(target.day<=today||occupied.has(keyOf(target))) continue
+    const choice=choiceOf(asShift(source))
+    const sessions=timesFor(team,member,choice)
+    if(!sessions) continue
+    result.push({...target,choice,kind:kindOf(choice),sessions,reason:''})
+    occupied.add(keyOf(target))
+  }
+  return result
 }
 
 function needsReason(target:Target,sessions:Shift['sessions'],zone:string,published?:Change){
@@ -85,7 +108,7 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
           })}
         </div>
         {options.some(id=>!slots(id))&&<p className="muted">Hubungi Admin bila jam shift belum diatur.</p>}
-        {person.captain&&<p className="muted">Jadwal Captain perlu persetujuan Admin atau Owner.</p>}
+        {person.captain&&<p className="muted">Captain bisa ACC jadwal sendiri sebelum shift dimulai dan sebelum ada bukti hadir.</p>}
         {edit&&<button className="plain" onClick={()=>apply()}>Urungkan pilihan</button>}
       </>}
       {children}
@@ -103,6 +126,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
   const filter=review?review.position:position
   const setFilter=review?review.filter:setPosition
   const staff=team.staff.filter(p=>!filter||filter===p.position)
+  const hidden=filter&&edits?Object.values(edits).filter(e=>!staff.some(p=>p.id===e.person)).length:0
   const dates=weekdays.map((_,i)=>offset(first,i))
   const [quick,setQuick]=useState<Choice>()
   const options=quickApply?choices.filter(id=>staff.some(p=>timesFor(team,p,id))):[]
@@ -119,7 +143,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
     edit(target)
   }
   const counts=new Map<string,number>()
-  const rows=staff.map(person=>{
+  function row(person:Member){
     const cells=dates.map(day=>{
       const target={person:person.id,day}
       const key=keyOf(target)
@@ -131,8 +155,9 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
       if(state&&!review) counts.set(state,(counts.get(state)??0)+1)
       return {target,shift,name,state}
     })
-    return {person,cells}
-  })
+    return cells
+  }
+  const groups=grouped(staff).map(([label,people])=>({label,rows:people.map(p=>({p,cells:row(p)}))}))
   if(review) for(const d of review.visible) {
     const state=review.state(d)
     counts.set(state,(counts.get(state)??0)+1)
@@ -140,13 +165,14 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
   const emptyLabel=review||readOnly?'Kosong':'+ Atur'
   return <section className="panel calendar board weekly" aria-label="Jadwal per orang">
     <div className="intro">
-      <h2>{staff.length} karyawan</h2>
+      <h2>{staff.length} Karyawan</h2>
       <button className="plain" aria-label="Muat ulang" onClick={reload} disabled={busy}><RefreshCw size={17}/></button>
       <select aria-label="Saring tim" value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="">Semua jabatan</option>
         {[...new Set(team.staff.map(p=>p.position))].map(p=><option key={p}>{p}</option>)}
       </select>
     </div>
+    {hidden>0&&<p role="status">{hidden} pilihan di luar filter ikut disimpan. <button className="plain" onClick={()=>setFilter('')}>Tampilkan semua</button></p>}
     {staff.length>0&&edits&&!readOnly&&!quickApply&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
     <div className="week-key">
       {[...counts].map(([state,count])=><span key={state} data-status={state}>{state} {count}</span>)}
@@ -167,7 +193,9 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
       </div>
     </div>
     {!team.staff.length&&<p>Belum ada anggota tim pada pekan ini.</p>}
-    {rows.map(({person:p,cells})=><div className="member" key={p.id}>
+    {groups.map(({label,rows})=><section className="job-group" key={label}>
+      <h3>{label} <span>{rows.length}</span></h3>
+      {rows.map(({p,cells})=><div className="member" key={p.id}>
       <div className="staff-name"><span aria-hidden>{p.name.split(' ').map(w=>w[0]).join('').slice(0,2)}</span>
         <div><strong>{p.name}</strong><small>{p.captain?'Captain':p.position}</small></div>
         <small className="week-count">{cells.filter(c=>c.shift).length}/7 hari</small>
@@ -180,7 +208,8 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
           {name||(review||readOnly?'–':'+')}
         </button>
       )}
-    </div>)}
+      </div>)}
+    </section>)}
   </section>
 }
 
@@ -195,6 +224,8 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const [version,update]=useState(0)
   const [picked,setPicked]=useState<Target>()
   const [edits,setEdits]=useState<Edits>({})
+  const copyRequest=useRef<AbortController|null>(null)
+  useEffect(()=>()=>copyRequest.current?.abort(),[])
   const changes=Object.values(edits)
   const pending=changes.length>0
   const [refreshing,setRefreshing]=useState(false)
@@ -275,7 +306,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   const editorKey=(picked?keyOf(picked):'new')+'|'+revision
   const last=offset(first,6)
   const requests=admin?team.requests:team.requests.filter(r=>r.day>=first&&r.day<=last)
-  const ready=team.days.filter(d=>d.status==='draft'&&!d.review&&d.person!==account.id)
+  const ready=team.days.filter(d=>d.status==='draft'&&(d.person===account.id?!admin&&!d.ownerOnly:!d.review))
   function apply(target:Target,entry?:Entry){
     const next={...edits}
     if(entry) next[keyOf(target)]=entry
@@ -289,6 +320,23 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     approve?'Jadwal terbit.':'Draf dibatalkan.')
   const name=(id:string)=>team.staff.find(p=>p.id===id)?.name??'Anggota tim'
 
+  function prepareCopy(form:FormData){
+    if(!team||pending||busy) return
+    setNotice('')
+    void run(async()=>{
+      const request=new AbortController()
+      copyRequest.current=request
+      const {data,error}=await client.rpc('team_schedule',{site:site.id,first_day:offset(first,-7)}).abortSignal(request.signal)
+      if(request.signal.aborted) return
+      if(error||!data) throw 'Pekan sebelumnya tidak dapat dimuat. Periksa akses dan koneksi.'
+      const entries=copyWeek(team,data.days,first,String(form.get('scope')),Number(form.get('shift')),localDay(new Date(),site.time_zone))
+      if(!entries.length) throw 'Tidak ada jadwal terbit yang cocok untuk sel kosong mendatang.'
+      dirty.current=revision
+      setEdits(Object.fromEntries(entries.map(e=>[keyOf(e),e])))
+      setNotice(entries.length+' pilihan belum disimpan. Periksa jam dan hari libur sebelum menyimpan.')
+    })
+  }
+
   return <>
     {!canPlan?<p className="panel">Jadwal hanya bisa dilihat. Hubungi Owner untuk izin menyusun jadwal.</p>:
       !canPublish&&<p className="panel">Anda dapat menyiapkan draf. Penerbitan dan persetujuan memerlukan izin Owner.</p>}
@@ -296,8 +344,9 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       {admin&&canPublish&&!pending&&<a className="plain acc-link" href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>
         ACC jadwal{team.days.some(d=>d.status==='draft')?' · '+team.days.filter(d=>d.status==='draft').length+' draf':''}
       </a>}
-      {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Terbitkan pekan · {ready.length} draf</button>}
+      {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>ACC &amp; Terbitkan pekan · {ready.length} draf</button>}
     </div>
+    <ShareWeek client={client} team={team} site={site} first={first} disabled={pending||busy} refresh={reload}/>
     {requests.length>0&&<details className="panel week-details"><summary>Menunggu jadwal · {requests.length}</summary>
       {requests.map(q=><p key={q.person+q.day}>{q.name} · {display(q.day,{dateStyle:'long'})}</p>)}
     </details>}
@@ -317,8 +366,8 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
         picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entry=>apply(picked,entry)}>
         {canPublish&&latest?.status==='draft'&&<div className="actions">
           {ready.includes(latest)&&<button className="plain" disabled={busy||pending}
-            onClick={()=>{setPicked(undefined);decide([latest])}}>Terbitkan shift</button>}
-          {latest.person===account.id&&<p>Jadwal pribadi harus disetujui pengelola lain.</p>}
+            onClick={()=>{setPicked(undefined);decide([latest])}}>{latest.person===account.id?'ACC jadwal sendiri':'Terbitkan shift'}</button>}
+          {latest.person===account.id&&!ready.includes(latest)&&<p>Jadwal pribadi harus disetujui pengelola lain.</p>}
           {latest.review&&admin&&latest.person!==account.id&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
           {((admin&&!latest.review)||latest.author===account.id)&&<button className="plain" disabled={busy||pending}
             onClick={()=>{setPicked(undefined);decide([latest],false)}}>Batalkan draf</button>}
@@ -327,9 +376,26 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     {canPlan&&pending&&<div className="week-save">
       <button className="primary" disabled={busy} onClick={()=>mutate('save_schedule',{entries:changes},
         changes.length+' draf tersimpan. Periksa status sebelum menerbitkan.',true)}>
-        {changes.every(e=>team.staff.some(p=>p.id===e.person&&p.captain))?'Ajukan jadwal':'Simpan draf'} · {changes.length}
+        Simpan draf · {changes.length}
       </button>
     </div>}
+    {copyWeekEnabled&&canPlan&&last>localDay(new Date(),site.time_zone)&&<details className="panel week-details">
+      <summary>Salin dan rotasi pekan sebelumnya</summary>
+      <form className="account" onSubmit={e=>{e.preventDefault();prepareCopy(new FormData(e.currentTarget))}}>
+        <p className="muted">Gunakan shift terbit dan libur dari {display(offset(first,-7))}–{display(offset(first,-1))} dengan jam terbaru. Hanya sel kosong mulai besok yang diisi. Cuti dan shift yang tidak tersedia dilewati.</p>
+        <label>Tujuan salinan<select name="scope">
+          <option value="">Semua karyawan outlet ini</option>
+          <optgroup label="Jabatan">{[...new Set(team.staff.map(p=>p.position))].map(job=>
+            <option key={job} value={'job:'+job}>{job}</option>)}</optgroup>
+          <optgroup label="Karyawan">{team.staff.map(p=><option key={p.id} value={'person:'+p.id}>{p.name} · {p.position}</option>)}</optgroup>
+        </select></label>
+        <label>Rotasi hari<select name="shift">
+          {weekdays.map((day,i)=><option key={day} value={i}>{i?'Geser '+i+' hari · Senin → '+day:'Hari yang sama'}</option>)}
+        </select></label>
+        <button className="plain" disabled={busy||pending}>Siapkan salinan</button>
+        {pending&&<small>Simpan atau urungkan pilihan sebelum menyalin lagi.</small>}
+      </form>
+    </details>}
     {account.role==='owner'&&<a href={'/profil/tim/akses?outlet='+site.id}>Hak akses &amp; izin Split · {site.name}</a>}
     {admin&&team.rights?.attendance&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR · {site.name}</a>}
   </>

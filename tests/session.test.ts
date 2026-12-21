@@ -1,4 +1,7 @@
 import { expect, it } from 'vitest'
+import { copyWeek, type Team } from '../src/features/schedule/Roster'
+import type { Day } from '../src/features/schedule/pattern'
+import { weekMessage, groupName } from '../src/features/schedule/ShareWeek'
 import { sessionAt, themeAt, type Session } from '../src/features/schedule/session'
 
 const zone = 'Asia/Jakarta'
@@ -9,6 +12,39 @@ const morning: Session = {
   start:at('08:00'), end:at('12:00'), theme:'Rimbun',
 }
 const split:Session[]=[morning,{...morning,id:'sore',start:at('16:00'),end:at('20:00'),theme:'Senja'}]
+it('pesan WA memerlukan semua tanggal penempatan terbit dan tidak memuat alasan internal',()=>{
+  const member={id:'rani',name:'Rani',position:'Kasir',captain:false,job:'kasir',kinds:[]}
+  const item={id:'1',person:'rani',day,kind:'split',sessions:split,status:'published',version:1,zone,outlet:'Melati',
+    author:'id-privat',review:false,ownerOnly:false,reason:'catatan privat'} as const
+  const team:Team={staff:[member],production:false,rights:null,requests:[],declined:[],days:[item],
+    templates:[],required:['rani|'+day,'rani|2027-01-15']}
+  const message=()=>weekMessage(team,'2027-01-11','Melati')
+  expect(message()).toBe('')
+  team.days.push({...item,day:'2027-01-15',kind:'off',sessions:[]})
+  expect(message()).toMatch(/Rani.*Split.*Libur/s)
+  expect(message()).toContain('16.00')
+  expect(message()).not.toContain('privat')
+  team.days.push({...item,status:'draft'})
+  expect(message()).toBe('')
+  expect(groupName({...member,captain:true})).toBe('Captain')
+  expect(groupName(member)).toBe(groupName({...member,position:'Front Runner'}))
+  expect(groupName({...member,position:'Kitchen SPV'})).toBe('Kitchen')
+})
+it('salin dan rotasi hanya memakai jadwal terbit, jam terbaru dan sel kosong',()=>{
+  const source:Day={id:'1',person:'rani',day,kind:'regular',sessions:[morning],status:'published',version:1,zone,outlet:'Melati'}
+  const team:Team={staff:[{id:'rani',name:'Rani',position:'Kasir',job:'kasir',captain:false,kinds:['regular','off']}],
+    production:false,rights:null,requests:[],declined:[],days:[],
+    templates:[{job:'kasir',choice:'regular',slots:[{start:'09:00',end:'13:00',theme:'Rimbun'}]}]}
+  const previous:Day[]=[source,{...source,day:'2027-01-15',status:'draft'},
+    {...source,day:'2027-01-16',kind:'split',sessions:split},{...source,day:'2027-01-17',kind:'off',sessions:[]}]
+  const copy=(scope='',shift=0)=>copyWeek(team,previous,'2027-01-18',scope,shift,'2027-01-17')
+  expect(copy('job:Dapur')).toEqual([])
+  expect(copy('person:rani',1).map(d=>d.day)).toEqual(['2027-01-22','2027-01-18'])
+  expect(copy('job:Kasir')[0].sessions[0].start).toBe('09:00')
+  team.days=[{...source,day:'2027-01-21',status:'draft',author:'admin',review:false,ownerOnly:false,reason:null}]
+  expect(copy().map(d=>d.day)).toEqual(['2027-01-24'])
+  expect(copyWeek(team,previous,'2027-01-18','',0,'2027-01-24')).toEqual([])
+})
 it('jendela sesi terbit tetap berlaku setelah pengaturan outlet berubah',()=>{
   expect(sessionAt([{...morning,openMinutes:30}],at('07:55'),0)?.id).toBe('pagi')
   expect(sessionAt([{...morning,openMinutes:0}],at('07:55'),30)).toBeNull()

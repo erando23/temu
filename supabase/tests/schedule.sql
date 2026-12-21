@@ -21,12 +21,17 @@ select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2030-12-31
   'P0001','Jenis shift tidak diizinkan untuk jabatan ini.','Kasir tidak bisa Split lewat RPC');
 select lives_ok($$select save_schedule(pg_temp.uid(1),jsonb_set(pg_temp.entry('2032-01-05','off','[]'),'{0,person}',to_jsonb(pg_temp.uid(3))))$$,'Jadwal pribadi Captain');
 create temporary table own_draft as select (team_schedule(pg_temp.uid(1),'2032-01-05')#>>'{days,0,id}')::uuid id;
-select throws_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'42501',null,'Captain tidak bisa terbit sendiri');
+select lives_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'Captain menyetujui jadwal sendiri sebelum mulai');
+select is(jsonb_array_length(team_schedule(pg_temp.uid(1),'2032-01-05')->'required'),21,'Hitung seluruh tanggal penempatan tiga anggota Melati');
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-03-03','off','[]',who=>3));
+select throws_ok($$select publish_schedule(pg_temp.uid(1),'2025-03-03',array[(team_schedule(pg_temp.uid(1),'2025-03-03')#>>'{days,0,id}')::uuid])$$,'42501',null,'Captain tidak menyetujui jadwal sendiri setelah mulai');
+select publish_schedule(pg_temp.uid(1),'2025-03-03',array[(team_schedule(pg_temp.uid(1),'2025-03-03')#>>'{days,0,id}')::uuid],false);
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2032-01-06','off','[]',who=>3));
+update own_draft set id=(team_schedule(pg_temp.uid(1),'2032-01-05')#>>'{days,1,id}')::uuid;
 select pg_temp.act(4);
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'Admin dapat menyetujui jadwal Captain mendatang');
 select pg_temp.act(3);
--- Upcoming team shifts can be approved by their author. Personal shifts
--- must still be approved by another manager, even in a weekly batch.
+-- An Admin still cannot approve their own schedule, even in a weekly batch.
 select pg_temp.act(4);
 select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>3) ||
   pg_temp.entry('2033-01-03','off','[]',who=>4) || pg_temp.entry('2033-01-03','off','[]'));

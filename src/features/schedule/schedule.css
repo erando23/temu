@@ -122,7 +122,30 @@
 .captain-week #jadwal-actions { justify-content: space-between; gap: .3rem }
 .captain-week #jadwal-actions .plain { font-size: .82rem }
 .captain-week #jadwal-actions:empty { display: none }
-.weekly .intro { gap: .2rem }
+.weekly .intro { gap: .5rem; padding-block: .4rem .6rem; flex-wrap: wrap }
+.weekly .intro h2 { white-space: nowrap; word-spacing: .12em }
+.weekly .job-group { min-width: 0; display: grid; gap: .55rem; padding-bottom: .45rem }
+.job-group h3 { margin: .3rem 0 0; display: flex; gap: .55rem; align-items: center; color: var(--accent); font-size: .86rem; overflow-wrap: anywhere }
+.job-group h3::after { content: ''; flex: 1; height: 1px; background: var(--line) }
+.job-group h3 span { background: var(--soft); border-radius: 1rem; padding: .15rem .55rem; font-size: .76rem }
+.job-group h3 + .member { border-top: none }
+.share-week { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .8rem }
+.share-week .share-trigger {
+  display: inline-flex; align-items: center; gap: .6rem; min-height: 48px;
+  background: #076351; color: white; box-shadow: 0 3px 7px #064d3e22;
+}
+.share-week .share-trigger:disabled {
+  background: #e4ebe8; color: #465e56; border: 1px solid #b9cbc4;
+  opacity: 1; cursor: not-allowed; box-shadow: none; filter: none;
+}
+@media (max-width: 40rem) { .share-week .share-trigger { width: 100% } }
+.share-week small { flex: 1 1 15rem; color: var(--muted) }
+.share-week button.plain { display: inline-flex; align-items: center; justify-content: center; gap: .45rem }
+.week-message { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .88rem; line-height: 1.65 }
+.week-preview img { display: block; width: 100%; border: 1px solid var(--line); border-radius: 12px; cursor: zoom-in }
+.week-preview .actions > * { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; flex: 1 1 auto }
+.week-preview .intro h2 { font-size: 1rem }
+.week-preview .week-details { border-top: 1px solid var(--line) }
 .weekly .intro .plain { margin-right: auto }
 .weekly .intro h2 { font-size: .95rem }
 .weekly .intro select { max-width: 48% }
