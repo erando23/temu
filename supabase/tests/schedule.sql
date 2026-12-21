@@ -160,6 +160,11 @@ select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2031-01-01
   '[{"start":"01:00","end":"16:00","theme":"Rimbun"}]'))$$,'P0001',null,'Bentrok antar tanggal');
 select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff','[]'::jsonb,'Libur yang belum di-ACC tidak muncul');
 select throws_ok($$select team_status(pg_temp.uid(7),'2031-01-02')$$,'42501',null,'Pemantauan libur terbatas pada outlet Captain');
+select pg_temp.act(4);
+select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff','[]'::jsonb,'Admin tidak melihat draf libur di pemantauan');
+select pg_temp.act(5);
+select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff','[]'::jsonb,'Owner tidak melihat draf libur di pemantauan');
+select pg_temp.act(3);
 create temporary table bundle as select array_agg((d->>'id')::uuid) ids
   from jsonb_array_elements(team_schedule(pg_temp.uid(1),'2030-12-30')->'days') d;
 select pg_temp.act(2);
@@ -167,6 +172,15 @@ select is(jsonb_array_length(my_schedule('2030-12-30')->'days'),0,'Draf tersembu
 select throws_ok('select * from private.work_sessions','42501',null,'Tidak langsung dari tabel');
 select pg_temp.act(3);
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2030-12-30',(select ids from bundle))$$,'Terbit sekali per pekan');
+select pg_temp.act(4);
+select is(team_status(pg_temp.uid(1),'2031-01-02')#>>'{daysOff,0,name}','Rani','Admin melihat libur terbit pada outlet yang dipilih');
+select is(team_status(pg_temp.uid(7),'2031-01-02')->'daysOff','[]'::jsonb,'Admin tidak melihat libur outlet lain');
+select pg_temp.act(5);
+select is(team_status(pg_temp.uid(1),'2031-01-02')#>>'{daysOff,0,employeeId}',pg_temp.uid(2)::text,'Owner melihat karyawan libur');
+select is(team_status(pg_temp.uid(7),'2031-01-02')->'daysOff','[]'::jsonb,'Owner hanya melihat libur outlet yang dipilih');
+select pg_temp.act(2);
+select throws_ok($$select team_status(pg_temp.uid(1),'2031-01-02')$$,'42501',null,'Karyawan tidak dapat membuka pemantauan tim');
+select pg_temp.act(3);
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2030-12-30',(select ids from bundle))$$,'P0001',null,'Draf basi ditolak');
 select is(team_status(pg_temp.uid(1),'2031-01-02')->'daysOff',
   jsonb_build_array(jsonb_build_object('employeeId',pg_temp.uid(2),'name','Rani','position','Kasir')),

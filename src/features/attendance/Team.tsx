@@ -7,7 +7,7 @@ import { timeText, hours, offset, display } from '../schedule/pattern'
 import { Issue, type Incident } from './Issue'
 import './attendance.css'
 
-const labels={pending:'Bukti tercatat',missing:'Belum ada data',verified:'Terverifikasi',review:'Perlu diperiksa'}
+const labels={pending:'Bukti tercatat',missing:'Belum absen',verified:'Sudah absen',review:'Perlu diperiksa'}
 const icons={verified:CircleCheck,missing:CircleDashed,pending:Clock3,review:CircleAlert}
 type Person={employeeId:string,name:string,position?:string}
 export type TeamRow=Session & Person & {
@@ -38,40 +38,60 @@ const statusFilters=[
 export function Team({account,client,now,initialDate,outlet,initialFilter}:Props & {
   now:Date,initialDate?:string,outlet?:string|null,initialFilter?:string|null
 }) {
-  const filter=(initialFilter==='missing'||initialFilter==='review'||initialFilter==='late')?initialFilter:'all'
-  const [sites,setSites]=useState<Site[]>([])
-  const [selected,select]=useState(account.role==='captain'?account.outlet_id:outlet||account.outlet_id)
+  const captain=account.role==='captain'
+  const [filter,setFilter]=useState<Filter>(initialFilter==='missing'||initialFilter==='review'||initialFilter==='late'||
+    initialFilter==='verified'||initialFilter==='off'?initialFilter:'all')
+  const [sites,setSites]=useState<Site[]>()
+  const [selected,select]=useState(outlet||account.outlet_id)
   const [date,choose]=useState(initialDate??'')
-  const site=sites.find(o=>o.id===selected)??{id:account.outlet_id,name:account.outlet,time_zone:account.time_zone}
+  const [retry,refresh]=useState(0)
+  useEffect(()=>{
+    if(captain) return
+    let cancelled=false
+    void client.from('outlets').select('id,name,time_zone').order('name').then(({data})=>{
+      if(!cancelled) setSites(data??[])
+    })
+    return ()=>{cancelled=true}
+  },[client,captain,retry])
+  if(!captain&&!sites) return <p role="status">Memuat outlet…</p>
+  if(!captain&&!sites?.length) return <section className="panel team">
+    <p role="alert">Daftar outlet tidak tersedia. Periksa koneksi atau akses.</p>
+    <button className="primary" onClick={()=>{setSites(undefined);refresh(v=>v+1)}}>Coba lagi</button>
+  </section>
+  const site=captain?
+    {id:account.outlet_id,name:account.outlet,time_zone:account.time_zone}:
+    sites!.find(o=>o.id===selected)??sites!.find(o=>o.id===account.outlet_id)??sites![0]
   const today=localDay(now,site.time_zone)
   const day=date||today
-  useEffect(()=>{
-    if(account.role==='captain') return
-    void client.from('outlets').select('id,name,time_zone').order('name').then(({data})=>setSites(data??[]))
-  },[client,account.role])
-  return <section className="panel team monitor" data-captain={account.role==='captain'}>
+  return <section className="panel team monitor daily-monitor">
     <div className="intro">
       <h1>Kehadiran tim</h1>
-      {account.role==='captain'?<a href="/profil/tim">Karyawan</a>:<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Rekap absensi</a>}
-      {sites.length?<label>Outlet<select value={site.id} onChange={e=>select(e.target.value)}>
-        {sites.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
-      </select></label>:<strong className="muted">{site.name}</strong>}
+      {captain?<a href="/profil/tim">Karyawan</a>:<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Rekap absensi</a>}
+      {captain&&<strong className="muted">{site.name}</strong>}
     </div>
+    {!captain&&sites&&<div className="daily-outlet">
+      <label>Outlet<select value={site.id} onChange={e=>select(e.target.value)}>
+        {sites.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+      </select></label>
+      {sites.length>1&&<button className="plain" aria-label="Outlet berikutnya"
+        onClick={()=>select(sites[(sites.indexOf(site)+1)%sites.length].id)}><ChevronRight aria-hidden/></button>}
+    </div>}
     <div className="day-nav">
       <button className="plain" aria-label="Hari sebelumnya" onClick={()=>choose(offset(day,-1))}><ChevronLeft/></button>
       <input aria-label="Tanggal kerja" type="date" value={day} onChange={e=>choose(e.target.value)}/>
       <button className="plain" aria-label="Hari berikutnya" onClick={()=>choose(offset(day,1))}><ChevronRight/></button>
       <button className="plain" disabled={day===today&&!date} onClick={()=>choose('')}>Hari ini</button>
     </div>
-    <BoardView key={site.id+day} initialFilter={filter} client={client} account={account} site={site} day={day}/>
-    {account.role==='captain'&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Tinjau dan koreksi jam</a>}
+    <BoardView key={site.id+day} filter={filter} setFilter={setFilter} client={client} account={account} site={site} day={day}/>
+    {captain&&<a href={'/profil/rekonsiliasi?outlet='+site.id+'&tanggal='+day}>Tinjau dan koreksi jam</a>}
   </section>
 }
 
-function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|'client'>&{site:Site,day:string,initialFilter:Filter}) {
+function BoardView({client,account,site,day,filter,setFilter}:Pick<Props,'account'|'client'>&{
+  site:Site,day:string,filter:Filter,setFilter:(key:Filter)=>void
+}) {
   const [search,setSearch]=useState('')
   const [notice,setNotice]=useState('')
-  const [filter,setFilter]=useState(initialFilter)
   const [data,setData]=useState<Board>()
   const [version,update]=useState(0)
   const [failed,setFailed]=useState(false)
@@ -104,8 +124,7 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
     <button className="primary" onClick={reload}>Coba lagi</button></>
   if(!data) return warning||<p role="status">Memuat kehadiran…</p>
   const {rows,history,daysOff=[]}=data
-  const captain=account.role==='captain'
-  const count=summary(rows.flatMap(s=>s.receipt?[s.receipt]:[]),rows)
+  const count=account.role==='captain'?null:summary(rows.flatMap(s=>s.receipt?[s.receipt]:[]),rows)
   const alerts=[...rows,...history].filter(r=>r.risk&&r.state==='review')
   const totals={verified:0,missing:0,review:0,late:0,pending:0,off:daysOff.length}
   let upcoming=0
@@ -120,12 +139,6 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
   }
   totals.verified+=totals.late
   const searchable=people.size+daysOff.length>8||!!search
-  const filters=[
-    ['all','Semua',rows.length],
-    ['missing','Belum',totals.missing],
-    ['review','Periksa',totals.review],
-    ['late','Terlambat',totals.late],
-  ] as const
   const term=search.trim().toLocaleLowerCase('id')
   const found=(s:Person)=>(s.name+' '+(s.position??'')).toLocaleLowerCase('id').includes(term)
   function matches(s:TeamRow){
@@ -140,27 +153,21 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
   }
   function render(s:TeamRow,retired=false) {
     const at=s.verifiedAt??s.receipt?.receivedAt
-    const outcome=attendanceStatus(s)
-    const state=outcome==='late'?'verified':outcome
-    const Icon=captain&&outcome==='late'?Clock3:icons[state]
-    const late=at&&Date.parse(at)>Date.parse(s.lateAfter??s.start)
-    const status=s.incident?.approved===null?'Menunggu Owner':
-      state==='pending'&&!s.receipt?'Sesi belum dimulai':
-      captain&&outcome==='late'?'Terlambat':
-      captain&&state==='verified'?'Sudah absen':
-      captain&&state==='missing'?'Belum absen':labels[state]
+    const state=attendanceStatus(s)
+    const Icon=state==='late'?Clock3:icons[state]
+    const status=s.incident?.approved===null?'Menunggu Owner':state==='late'?'Terlambat':
+      state==='pending'&&!s.receipt?'Sesi belum dimulai':labels[state]
     return <article id={'s'+s.id} key={s.id} hidden={!retired&&!matches(s)}>
       <details className="check-row">
         <summary>
-          <Icon data-state={captain?outcome:state} size={21} aria-hidden/>
+          <Icon data-state={state} size={21} aria-hidden/>
           <span><strong>{s.name}</strong>
-            {captain&&s.position&&<small>{s.position}</small>}
+            {s.position&&<small>{s.position}</small>}
             <small>{s.workDate!==day&&display(s.workDate)+' · '}{hours(s)}</small>
           </span>
-          <span data-state={captain?outcome:state} data-receipt={s.receipt?.id}>
+          <span data-state={state} data-receipt={s.receipt?.id}>
             {at&&<b>{timeText(at,s.zone)}</b>}
             <small>{status}</small>
-            {!captain&&late&&s.verifiedAt&&<small className="late">Terlambat</small>}
           </span>
           <ChevronDown size={16} aria-hidden/>
         </summary>
@@ -171,7 +178,7 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
             <p className="muted">Diterima server · {s.receipt.receivedAt}</p>
           </details>}
           {s.verifiedAt&&<p>Jam disahkan · {timeText(s.verifiedAt,s.zone)}</p>}
-          {late&&!s.verifiedAt&&<p>QR melewati toleransi · perlu verifikasi</p>}
+          {at&&!s.verifiedAt&&Date.parse(at)>Date.parse(s.lateAfter??s.start)&&<p>QR melewati toleransi · perlu verifikasi</p>}
           {s.risk&&s.observedAt&&<p>Perubahan lokasi · {timeText(s.observedAt,s.zone)} · {
             s.risk==='location_rejected'?'QR ditolak, periksa manual':'Periksa selfie dan bukti masuk'}</p>}
           <Issue retired={retired} client={client} account={account} row={s} reload={()=>{
@@ -184,21 +191,19 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
   }
   return <>
     {warning}
-    <div className={captain?'captain-total daily-total':'daily-total'}>
-      {captain?<div><strong>{people.size?present.size+' dari '+people.size+' orang hadir':daysOff.length?daysOff.length+' orang libur':'Tidak ada sesi kerja'}</strong>
+    <div className="daily-total">
+      <div><strong>{people.size?present.size+' dari '+people.size+' orang hadir':daysOff.length?daysOff.length+' orang libur':'Tidak ada sesi kerja'}</strong>
         <p>Jadwal di-ACC · {rows.length} sesi kerja</p>
-      </div>:<div><strong>QR · {count.people} orang · {count.sessions} sesi</strong>
-        <p>{people.size} orang dijadwalkan · {rows.length} sesi</p>
-      </div>}
+      </div>
       <button className="plain" aria-label="Perbarui" title={site.time_zone} onClick={reload}><RefreshCw size={17}/>{timeText(data.serverTime,site.time_zone)}</button>
     </div>
-    {captain&&!empty&&<>
-      <div className="captain-filters" role="group" aria-label="Status absensi tim">
+    {!empty&&<>
+      <div className="daily-filters" role="group" aria-label="Status absensi tim">
         {statusFilters.map(([key,label,Icon])=><button key={key} data-state={key} aria-pressed={filter===key} onClick={()=>selectFilter(key)}>
           <Icon aria-hidden size={17}/><span>{label}</span><strong>{totals[key]}</strong>
         </button>)}
       </div>
-      <div className="captain-tools">
+      <div className="daily-tools">
         <button aria-pressed={filter==='all'} onClick={()=>selectFilter('all')}>Semua</button>
         {(totals.review>0||filter==='review')&&<button aria-pressed={filter==='review'} onClick={()=>selectFilter('review')}>Periksa {totals.review}</button>}
         {searchable&&<label className="people-search"><Search size={16} aria-hidden/>
@@ -208,24 +213,21 @@ function BoardView({client,account,site,day,initialFilter}:Pick<Props,'account'|
           !searchable&&<small className="muted">{upcoming?upcoming+' sesi belum dimulai':rows.length?'Ketuk nama untuk rincian sesi.':'Tidak ada sesi kerja.'}</small>}
       </div>
     </>}
-    {!captain&&rows.length>0&&<div className="check-filters" role="group" aria-label="Filter sesi">
-      {filters.map(([key,label,total])=><button key={key} aria-pressed={filter===key}
-        onClick={()=>{setFilter(key);setNotice('')}}>{label} {total}</button>)}
-    </div>}
     {notice&&<p role="status" className="muted">{notice}</p>}
     {alerts.length>0&&<aside role="alert" className="session-row">
       <strong>Aktivitas berisiko · {alerts.length} sesi</strong>
       <p>Periksa perubahan lokasi dan bukti bersama Captain dan Owner.</p>
       {alerts.map(s=><a key={s.id} onClick={()=>{setFilter('all');setSearch('')}} href={'#s'+s.id}>{s.name} · {hours(s)}</a>)}
     </aside>}
-    {empty&&<p>{captain?'Belum ada jadwal kerja atau libur yang di-ACC pada tanggal ini.':'Tidak ada sesi terbit pada tanggal ini.'}</p>}
-    {!empty&&!rows.some(matches)&&!off.length&&<p role="status">{captain?'Tidak ada karyawan yang cocok.':'Tidak ada sesi yang cocok.'}</p>}
+    {empty&&<p>Belum ada jadwal kerja atau libur yang di-ACC pada tanggal ini.</p>}
+    {!empty&&!rows.some(matches)&&!off.length&&<p role="status">Tidak ada karyawan yang cocok.</p>}
     <div>
       {rows.map(s=>render(s))}
       {off.map(s=><div className="off-row" key={s.employeeId}>
         <Coffee size={18} aria-hidden/><span><strong>{s.name}</strong><small>{s.position}</small></span><b>Libur</b>
       </div>)}
     </div>
+    {count&&count.sessions>0&&filter==='all'&&!term&&<small className="muted">QR diterima · {count.people} orang · {count.sessions} sesi</small>}
     {history.length>0&&<section className="team" aria-label="Bukti sesi yang diganti">
       <h2>Bukti sesi yang diganti</h2>
       <p className="muted">Periksa bukti pada jam semula. Sesi ini tidak masuk hitungan jadwal aktif.</p>
