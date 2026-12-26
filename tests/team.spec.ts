@@ -7,6 +7,10 @@ test.describe.configure({timeout:120000})
 
 const zone='Asia/Jakarta',location={latitude:-6.2,longitude:106.8,accuracy:8}
 let site:string,day:string
+function noScanLabel(){
+  // The fixture session still runs for three hours, even past the nightly cutoff.
+  return 'Belum absen'
+}
 const slots=new Map<string,string>()
 test.beforeAll(async ({accounts})=>{
   const {captain,admin}=accounts
@@ -100,7 +104,7 @@ for(const role of ['admin','owner'] as const){
     await expect(off).toHaveAttribute('aria-pressed','true')
     await page.getByRole('button',{name:'Semua'}).click()
     await page.getByLabel('Tanggal kerja').fill(day)
-    await page.getByRole('button',{name:'Belum absen 33'}).click()
+    await page.getByRole('button',{name:noScanLabel()+' 33'}).click()
     await page.getByLabel('Cari nama atau jabatan').fill('lina')
     await expect(page.locator('article:visible')).toHaveCount(1)
     await expect(page.locator('article:visible')).toContainText('Kasir')
@@ -142,12 +146,12 @@ test('Dashboard Captain memperlihatkan 30 QR berbeda melalui pembaruan otomatis'
   await page.addInitScript(s=>localStorage.setItem('temu.session',s),JSON.stringify((await captain.db.auth.getSession()).data.session))
   await page.goto('/')
   await expect(page.getByRole('link',{name:/Kehadiran tim/})).toContainText('0 dari 33 orang hadir')
-  await page.getByRole('link',{name:/Belum absen/}).click()
-  await expect(page.getByRole('button',{name:'Belum absen 33'})).toHaveAttribute('aria-pressed','true')
+  await page.getByRole('link',{name:new RegExp(noScanLabel())}).click()
+  await expect(page.getByRole('button',{name:noScanLabel()+' 33'})).toHaveAttribute('aria-pressed','true')
   await expect(page.getByRole('link',{name:'Karyawan'})).toBeVisible()
   await page.getByLabel('Tanggal kerja').fill(day)
   const rows=page.locator('[data-receipt]')
-  await expect(page.locator('article:visible').getByText('Belum absen',{exact:true})).toHaveCount(33)
+  await expect(page.locator('article:visible').getByText(noScanLabel(),{exact:true})).toHaveCount(33)
   await page.getByLabel('Cari nama atau jabatan').fill('lina')
   await expect(page.locator('article:visible')).toHaveCount(1)
   await page.getByLabel('Cari nama atau jabatan').fill('')
@@ -196,12 +200,12 @@ test('Laporan kamera, internet dan layar QR ke Owner tanpa alpa',async({accounts
     await row.getByLabel('Alasan').fill('Alat mati')
     await row.getByText('Tambah bukti').click()
     await row.getByLabel('Bukti').fill('Saksi Ayu')
-    await row.getByRole('button',{name:'Kirim ke Owner'}).click()
-    await expect(page.getByText(name+' · Absen manual terkirim ke Owner')).toBeVisible()
-    await expect(row.getByText('Menunggu Owner')).toBeVisible()
+    await row.getByRole('button',{name:'Kirim ke Manager'}).click()
+    await expect(page.getByText(name+' · Absen manual terkirim')).toBeVisible()
+    await expect(row.getByText('Menunggu persetujuan')).toBeVisible()
   }
   await expect(page.getByText(/alpa/i)).toHaveCount(0)
-  await page.getByRole('button',{name:'Periksa 3'}).click()
+  await page.getByRole('button',{name:'Perlu diperiksa · 3'}).click()
   await expect(page.locator('article:visible')).toHaveCount(3)
   await page.addInitScript(s=>localStorage.setItem('temu.session',s),JSON.stringify((await owner.db.auth.getSession()).data.session))
   await page.goto('/profil/kehadiran')
@@ -248,6 +252,7 @@ test('Laporan kamera, internet dan layar QR ke Owner tanpa alpa',async({accounts
   const previous=history.locator('article').filter({hasText:'Rio'})
   await previous.locator('summary').first().click()
   await previous.getByLabel('Alasan keputusan').fill('Sudah dikonfirmasi')
-  await previous.getByRole('button',{name:'Sahkan jam masuk'}).click()
-  await expect(previous.getByText(/Jam disahkan/)).toBeVisible()
+  await expect(previous.getByRole('button',{name:'Sahkan jam masuk'})).toBeDisabled()
+  await previous.getByRole('button',{name:'Tolak catatan'}).click()
+  await expect(previous.getByText('Ditolak',{exact:true})).toBeVisible()
 })

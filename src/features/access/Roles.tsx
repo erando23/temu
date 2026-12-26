@@ -7,10 +7,10 @@ import { ScheduleDialog } from '../schedule/ScheduleDialog'
 
 type Grant={employee_id:string,outlet_id:string,custom_role:string,action:'team_roster'|'team_pay'}
 const permissions={
-  hours:['Outlet & jam shift','Ubah pengaturan outlet dan jam kerja per jabatan.'],
+  hours:['Outlet dan jam shift','Ubah pengaturan outlet dan jam kerja per jabatan.'],
   approval:['Persetujuan jadwal','Terbitkan, setujui, tolak, atau batalkan draf.'],
-  attendance:['Aturan absensi & QR','Atur waktu, lokasi, radius, dan layar QR.'],
-  planning:['Susun jadwal tim','Buat dan terbitkan jadwal sesuai batas Captain.'],
+  attendance:['Aturan absensi dan QR','Atur waktu, lokasi, radius, dan layar QR.'],
+  planning:['Susun jadwal tim','Buat dan terbitkan jadwal sesuai batas wewenang Captain.'],
   split:['Shift Split','Izinkan Captain ini bekerja dua sesi dalam sehari.']
 }
 type Right=keyof typeof permissions
@@ -41,7 +41,7 @@ export function Roles({client,people,outlets,initialSite}:Props) {
     return ()=>{live=false}
   },[client,version])
   const refresh=(message='')=>{edit(undefined);notify(message);reload(v=>v+1)}
-  if(failed) return <button className="plain" onClick={()=>refresh()}>Izin belum termuat · Coba lagi</button>
+  if(failed) return <button className="plain" onClick={()=>refresh()}>Gagal memuat izin · Coba lagi</button>
   if(!records) return <p role="status">Memuat izin…</p>
   const active=records.access.filter(a=>a.site===outlet.id)
   const team=people.filter(p=>p.active&&p.outlet_id===outlet.id)
@@ -55,11 +55,12 @@ export function Roles({client,people,outlets,initialSite}:Props) {
     {notice&&<p className="access-note" role="status">{notice}</p>}
     {(['admin','captain'] as const).map(role=>{
       const members=people.filter(p=>p.role===role&&active.some(a=>a.person===p.id))
-      const name=role==='admin'?'Admin':'Captain'
+      if(role==='admin') return <p key={role}>Manager dapat mengakses semua outlet. Untuk mencatat transaksi gaji tertentu, Manager perlu izin Owner.</p>
+      const name='Captain'
       return <section key={role} className="panel access-group" aria-label={name}>
         <h2>{name} <span>{members.length}</span></h2>
-        {role==='admin'&&<p className="muted">Izin setiap Admin diatur terpisah untuk tiap outlet.</p>}
-        {!members.length&&<p className="muted">Tidak ada {name} yang bisa diatur di outlet ini.</p>}
+
+        {!members.length&&<p className="muted">Tidak ada {name} yang dapat Anda atur di outlet ini.</p>}
         {members.map(p=>{
           const access=active.find(a=>a.person===p.id)!
           const rights=rightKeys.filter(k=>k in access.rights)
@@ -75,7 +76,7 @@ export function Roles({client,people,outlets,initialSite}:Props) {
         })}
       </section>
     })}
-    <p className="access-note"><LockKeyhole size={16} aria-hidden/> Payroll, slip gaji, dan pengaturan izin khusus Owner.</p>
+    <p className="access-note"><LockKeyhole size={16} aria-hidden/> Hanya Owner yang mengelola penggajian dan slip gaji. Manager dapat mencatat transaksi yang diizinkan Owner.</p>
     <RosterGrants key={outlet.id} client={client} site={outlet.id} people={people} team={team}
       grants={records.grants.filter(g=>g.outlet_id===outlet.id)} refresh={refresh}/>
     {editor&&<EditRights client={client} editor={editor} outlet={outlet} close={()=>edit(undefined)} refresh={()=>refresh()}
@@ -103,13 +104,13 @@ function EditRights({client,editor,outlet,close,save,refresh}:{
       void run(async()=>{
         const {error}=await client.rpc('set_outlet_access',{person:person.id,site:outlet.id,expected:access.rights,rights})
         if(error?.code==='40001'){setStale(true);return}
-        if(error) throw 'Belum tersimpan. Periksa penempatan dan koneksi.'
+        if(error) throw 'Izin belum tersimpan. Periksa penempatan dan koneksi.'
         save(rights)
       })
     }}>
       <div className="intro">
         <div><h2 id="sheet-title">{person.name}</h2>
-          <p className="muted">{person.role==='admin'?'Admin':'Captain'} · {person.nik}</p></div>
+          <p className="muted">{person.role==='admin'?'Manager':'Captain'} · {person.nik}</p></div>
         <button type="button" className="plain" aria-label="Tutup" disabled={busy} onClick={close}><X/></button>
       </div>
       <p className="access-note">Hanya untuk outlet <strong>{outlet.name}</strong></p>
@@ -119,7 +120,7 @@ function EditRights({client,editor,outlet,close,save,refresh}:{
           checked={!!rights[k]} onChange={e=>setRights({...rights,[k]:e.target.checked})}/>
       </label>)}
       {error&&<p role="alert">{error}</p>}
-      {stale?<><p role="alert">Izin telah berubah. Muat ulang sebelum mengedit.</p>
+      {stale?<><p role="alert">Izin berubah. Muat ulang izin sebelum mengubahnya.</p>
         <button type="button" className="primary" onClick={refresh}>Muat ulang izin</button></>:
         <button className="primary" disabled={busy||!changed}><Check size={18} aria-hidden/>Simpan izin</button>}
       <button type="button" className="plain" disabled={busy} onClick={close}>Batal</button>
@@ -135,7 +136,7 @@ function RosterGrants({client,site,people,team,grants,refresh}:{
     void run(async()=>{
       const {error}=await client.rpc('set_permission',{person:g.employee_id,site,
         label:g.custom_role,capability:g.action,enabled})
-      if(error) throw 'Izin belum berubah. Periksa penempatan karyawan dan coba lagi.'
+      if(error) throw 'Izin belum berubah. Periksa penempatan karyawan. Coba lagi.'
       refresh(enabled?'Akses daftar tim diberikan.':'Izin tambahan dicabut.')
     })
   }
@@ -159,8 +160,8 @@ function RosterGrants({client,site,people,team,grants,refresh}:{
         {eligible.map(p=><option key={p.id} value={p.id}>{p.name} · {p.nik}</option>)}
       </select></label>
       <label>Nama peran (opsional)<input name="label" maxLength={48} placeholder="Daftar tim"/></label>
-      <button className="primary" disabled={busy}>Izinkan lihat daftar tim</button>
-    </form>:<p className="muted">Tidak ada karyawan lain untuk diberi izin.</p>}
+      <button className="primary" disabled={busy}>Izinkan akses ke daftar tim</button>
+    </form>:<p className="muted">Tidak ada karyawan lain yang dapat diberi izin.</p>}
     {error&&<p role="alert">{error}</p>}
   </details>
 }

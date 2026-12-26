@@ -15,7 +15,7 @@ test('edit hanya untuk pengelola berwenang, tanpa menimpa perubahan baru',async(
   expect(audit.data).toHaveLength(1)
 })
 
-test('Admin menyaring outlet, menambah akun dan mengedit jabatan lewat HP',async({accounts:{admin},page})=>{
+test('Manager menyaring outlet, menambah akun dan mengedit jabatan lewat HP',async({accounts:{admin},page})=>{
   await page.goto('/profil/tim')
   await login(page,admin.phone)
   await page.getByRole('combobox',{name:'Outlet',exact:true}).selectOption({label:'Mawar'})
@@ -24,16 +24,16 @@ test('Admin menyaring outlet, menambah akun dan mengedit jabatan lewat HP',async
   await expect(page.getByLabel('Outlet')).toHaveValue((await admin.db.from('outlets').select('id').eq('name','Mawar').single()).data!.id)
   await page.getByLabel('Nama lengkap').fill('Nina Melati')
   await page.getByLabel('Nomor HP').fill('0818'+randomInt(10000000,99999999))
-  await page.getByLabel('Sandi awal').fill('TemuTest!2026')
+  await page.getByLabel('Kata sandi awal').fill('TemuTest!2026')
   await page.getByLabel('Jabatan',{exact:true}).fill('Kasir')
-  await expect(page.getByRole('option',{name:'Admin',exact:true})).toHaveCount(0)
+  await expect(page.getByRole('option',{name:'Manager',exact:true})).toHaveCount(0)
   await page.getByRole('button',{name:'Buat akun'}).click()
   await expect(page.getByRole('status')).toContainText('Akun dibuat')
   await page.getByRole('link',{name:'Lihat karyawan'}).click()
   await expect(page.getByRole('link',{name:'Nina Melati',exact:true})).toBeVisible()
   await expect(page.getByRole('link',{name:'Lina'})).toHaveCount(0)
   expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
-  await page.getByRole('link',{name:'Edit Nina Melati'}).click()
+  await page.getByRole('link',{name:'Ubah Nina Melati'}).click()
   await page.getByLabel('Nama lengkap').fill('Nina Baru')
   await page.getByLabel('Jabatan',{exact:true}).fill('Front Runner')
   await page.getByRole('button',{name:'Simpan perubahan'}).click()
@@ -46,14 +46,14 @@ test('Admin menyaring outlet, menambah akun dan mengedit jabatan lewat HP',async
   expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
 })
 
-test('Owner mengelola Admin dan membuka daftar resign',async({page,accounts:{owner,moving}})=>{
+test('Owner mengelola Manager dan membuka daftar resign',async({page,accounts:{owner,moving}})=>{
   const day=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'})
   expect((await owner.db.rpc('change_employment',{person:moving.id,operation:'resign',effective:day})).error).toBeNull()
   await page.goto('/profil/tim')
   await login(page,owner.phone)
-  await expect(page.getByRole('link',{name:'Edit Sari'})).toBeVisible()
-  await expect(page.getByRole('link',{name:'Edit Adi'})).toHaveCount(0)
-  await page.getByRole('button',{name:/Resign/}).click()
+  await expect(page.getByRole('link',{name:'Ubah Sari'})).toBeVisible()
+  await expect(page.getByRole('link',{name:'Ubah Adi'})).toHaveCount(0)
+  await page.getByRole('button',{name:/Mengundurkan diri/}).click()
   await page.getByRole('link',{name:'Rio'}).click()
   await expect(page.getByRole('link',{name:'Rekrut ulang'})).toBeVisible()
 })

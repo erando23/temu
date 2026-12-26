@@ -5,7 +5,7 @@ export function TimeField({label,value,change,end=false,name,seconds=false}:{
 }) {
   const [typed,setTyped]=useState(value)
   return <label>{label}<input required name={name} type="text" inputMode="numeric" maxLength={seconds?8:5}
-    placeholder={seconds?'00.00.00':end?'24.00':'00.00'} title={end?'00.00 sampai 24.00':'00.00 sampai 23.59'}
+    placeholder={seconds?'00.00.00':end?'24.00':'00.00'} title={end?'00.00–24.00':'00.00–23.59'}
     pattern={end?'(([01][0-9]|2[0-3])[.][0-5][0-9]|24[.]00)':'([01][0-9]|2[0-3])[.][0-5][0-9]'+(seconds?'([.][0-5][0-9])?':'')}
     value={(change?value:typed).replaceAll(':','.')} onFocus={e=>e.currentTarget.select()}
     onChange={e=>{

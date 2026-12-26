@@ -1,0 +1,19 @@
+.cash-list details {border-top:1px solid var(--line);padding:.8rem 0}
+.cash-list summary {font-weight:700;cursor:pointer;min-height:44px}
+.cash-list form {display:grid;gap:.6rem}
+.cash-list .bill {display:grid;grid-template-columns:1fr 6rem;align-items:center}
+.cash-paper {display:none}
+@media print{
+  @page {size:A4 portrait;margin:9mm}
+  body:has(.cash-list):not(:has(>.cash-paper))>*{display:none!important}
+  body:has(>.cash-paper)>:not(.cash-paper){display:none!important}
+  html:has(.cash-paper), body:has(>.cash-paper){background:white!important;margin:0!important;padding:0!important;width:auto!important;height:auto!important;overflow:visible!important}
+  .cash-paper {display:block;color:black;background:white;font:10pt/1.25 Arial,sans-serif}
+  .cash-sheet {display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);height:277mm;break-inside:avoid}
+  .cash-sheet+.cash-sheet {break-before:page}
+  .cash-ticket {box-sizing:border-box;break-inside:avoid;overflow-wrap:anywhere;padding:6mm;border:.2mm dashed #555;min-width:0}
+  .cash-ticket header,.cash-ticket p {margin:0 0 2mm;display:block;font:inherit;position:static}
+  .cash-ticket b {display:block;font-size:11pt;margin:2mm 0}
+  .cash-ticket div {display:flex;justify-content:space-between;gap:2mm;margin:1.5mm 0}
+  .cash-ticket footer {position:static;margin-top:9mm;font:inherit}
+}

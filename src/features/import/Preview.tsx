@@ -42,8 +42,8 @@ export default function Preview({client}:Pick<Props,'client'>) {
       const fields=Object.fromEntries(new FormData(event.currentTarget))
       run(async()=>{
         const result=await client.rpc(action,{...fields,...extra, ...(fields.exclusive_end===''?{exclusive_end:null}:{})})
-        if (result.error) throw result.error.code==='23P01'?'ID lokal sudah terpakai pada rentang ini. Tutup pemetaan lama terlebih dahulu.':
-          'Gagal menyimpan. Periksa nama mesin, tanggal penempatan dan hak akses.'
+        if (result.error) throw result.error.code==='23P01'?'ID lokal sudah digunakan dalam rentang ini. Tutup pemetaan lama dulu.':
+          'Gagal menyimpan. Periksa nama mesin, tanggal penempatan, dan hak akses.'
         if (action==='p208_machine') select(result.data)
         setSetup(undefined)
         reload(v=>v+1)
@@ -53,7 +53,7 @@ export default function Preview({client}:Pick<Props,'client'>) {
   return <>
     <a href="/">← Beranda</a>
     <h1>Mesin P208</h1>
-    <p>Hanya untuk simulasi. Format asli P208 belum divalidasi. Jangan gunakan data pegawai, gambar atau templat sidik jari.</p>
+    <p>Hanya untuk simulasi. Format asli P208 belum divalidasi. Jangan gunakan data karyawan, gambar, atau templat sidik jari.</p>
     <section className="panel team account">
       {!!machines.length&&<label>Mesin dan outlet<select value={machine.id} disabled={busy} onChange={e=>select(e.target.value)}>
         {machines.map(m=><option key={m.id} value={m.id}>{m.name} · {outlets.find(o=>o.id===m.outletId)?.name} · {m.zone}</option>)}
@@ -71,7 +71,7 @@ export default function Preview({client}:Pick<Props,'client'>) {
           {l.endsAt&&Date.parse(l.endsAt)<=Date.parse(l.startsAt)?<p>Pemetaan dibatalkan</p>:<>
           <p>{new Date(l.startsAt).toLocaleString('id-ID',{timeZone:machine.zone})} – {l.endsAt?new Date(l.endsAt).toLocaleString('id-ID',{timeZone:machine.zone}):'sekarang'}</p>
           <details><summary>Tutup pemetaan</summary>
-            <p>Gunakan tanggal mulai untuk membatalkan pemetaan. Batas akhir hanya bisa dimajukan.</p>
+            <p>Untuk membatalkan pemetaan, masukkan tanggal mulai sebagai batas akhir. Batas akhir hanya dapat dimajukan.</p>
             <form onSubmit={save('p208_end',{link:l.id})}><fieldset disabled={busy}>
               <label>Tidak berlaku mulai<input type="date" name="exclusive_end" min={localDay(new Date(l.startsAt),machine.zone)} required/></label>
               <button className="primary">Simpan batas akhir</button>
@@ -119,48 +119,48 @@ function Transactions({client,machine,links,placements}:Pick<Props,'client'>&{ma
   const example=['TEMU-TEST-1',machine.id,machine.zone].join('\t')+'\n101\t'+(links.at(-1)?.localId??'007')+'\t'+today+'T07:55:00\tFP'
   const result=preview?.result
   return <section className="panel team account">
-    <h2>Impor log · TEMU-TEST-1</h2>
+    <h2>Impor catatan mesin · TEMU-TEST-1</h2>
     <a href={'/profil/rekonsiliasi?outlet='+machine.outletId}>Periksa selisih dan penutupan</a>
     <details><summary>Riwayat impor · {machine.zone}</summary>
-      {history===null?<p role="alert">Riwayat gagal dimuat.</p>:!history?.length?<p>Belum ada riwayat.</p>:
+      {history===null?<p role="alert">Gagal memuat riwayat.</p>:!history?.length?<p>Belum ada riwayat.</p>:
         history.map(b=><article className="account review" key={b.id}>
           <strong>{local(b.uploadedAt)} · {b.author}</strong>
-          <p>{b.from?'Lengkap sesuai konfirmasi':'Parsial'} · {b.added} baru · {b.duplicates} duplikat</p>
+          <p>{b.from?'Lengkap sesuai konfirmasi':'Sebagian'} · {b.added} baru · {b.duplicates} duplikat</p>
           <p>Transaksi {local(b.first)} hingga {local(b.last)}.</p>
-          {b.from&&b.to&&<p>Cakupan {local(b.from)} hingga sebelum {local(b.to)}.</p>}
+          {b.from&&b.to&&<p>Cakupan mulai {local(b.from)} hingga sebelum {local(b.to)}.</p>}
           <p>{b.clockOk?'Jam sudah diperiksa':'Jam perlu diperiksa'}</p>
-          {b.unlinked.map(l=><p key={l.id}>Tanpa sesi pasti · log {l.id} · ID {l.localId} · {local(l.at)} · {l.verification}. Periksa bersama Captain.</p>)}
+          {b.unlinked.map(l=><p key={l.id}>Sesi belum pasti · Catatan {l.id} · ID {l.localId} · {local(l.at)} · {l.verification}. Periksa bersama Captain.</p>)}
         </article>)}
     </details>
     <details><summary>Contoh transaksi uji</summary>
       <label>Isi berkas contoh<textarea style={{width:'100%'}} readOnly rows={5} value={example} onFocus={e=>e.target.select()}/></label>
-      <p>Salin ke berkas teks UTF-8. Pertahankan tab dan sesuaikan ID lokal serta tanggal.</p>
+      <p>Salin contoh ke berkas teks UTF-8. Pertahankan pemisah tab. Sesuaikan ID lokal dan tanggal.</p>
     </details>
     <form onSubmit={e=>{
       e.preventDefault()
       const file=new FormData(e.currentTarget).get('file') as File
       clear()
       run(async()=>{
-        if (!file.size||file.size>maxBytes) throw 'Pilih berkas berisi transaksi uji hingga 512 KiB.'
+        if (!file.size||file.size>maxBytes) throw 'Pilih berkas transaksi uji berukuran maksimal 512 KiB.'
         const bytes=new Uint8Array(await file.arrayBuffer())
         try {
           const result=previewLog(machine.id,bytes,links)
-          if (result.zone!==machine.zone) throw Error('Zona mesin berbeda.')
+          if (result.zone!==machine.zone) throw Error('Zona waktu mesin berbeda.')
           setPreview({bytes,result})
         } catch (e) {throw e instanceof Error&&!(e instanceof TypeError)?e.message:'Gunakan teks UTF-8.'}
       })
     }}><fieldset disabled={busy}>
       <label>Berkas transaksi uji<input type="file" name="file" accept=".txt" required onChange={clear}/></label>
-      <button className="primary">Pratinjau log</button>
+      <button className="primary">Pratinjau catatan mesin</button>
     </fieldset></form>
     {error&&<p role="alert">{error}</p>}
     {result&&<>
-      <h2>Pratinjau log · {machine.name}</h2>
-      <p role="status">{result.rows.length+result.duplicates.length+result.unknown.length+result.invalid.length} baris · {result.rows.length} transaksi terpetakan · {result.duplicates.length} duplikat · {result.unknown.length} ID tidak dikenal · {result.invalid.length} baris tidak valid</p>
-      {result.range&&<p>Waktu transaksi ({machine.zone})<br/>{local(result.range.from)} hingga {local(result.range.to)}. Cakupan belum dipastikan lengkap.</p>}
-      {!!result.invalid.length&&<p role="alert">Perbaiki tanggal atau konflik ID di baris {result.invalid.join(', ')}.</p>}
+      <h2>Pratinjau catatan mesin · {machine.name}</h2>
+      <p role="status">{result.rows.length+result.duplicates.length+result.unknown.length+result.invalid.length} baris · {result.rows.length} transaksi yang sudah dipetakan · {result.duplicates.length} duplikat · {result.unknown.length} ID tidak dikenal · {result.invalid.length} baris tidak valid</p>
+      {result.range&&<p>Waktu transaksi ({machine.zone})<br/>{local(result.range.from)} hingga {local(result.range.to)}. Kelengkapan data belum dipastikan.</p>}
+      {!!result.invalid.length&&<p role="alert">Perbaiki tanggal atau ID yang bentrok di baris {result.invalid.join(', ')}.</p>}
       {!!result.duplicates.length&&<p>Duplikat di baris {result.duplicates.join(', ')}.</p>}
-      {result.unknown.map(r=><p key={r.line}>Baris {r.line} · ID {r.localId} belum terpetakan pada {local(r.occurredAt)}.</p>)}
+      {result.unknown.map(r=><p key={r.line}>Baris {r.line} · ID {r.localId} belum dipetakan pada {local(r.occurredAt)}.</p>)}
       {result.rows.map(r=><article key={r.line} className="team-row">
         <strong>{placements.find(p=>p.id===r.placementId)?.name} · ID {r.localId}</strong>
         <p>{local(r.occurredAt)} · {r.verification}{r.review?' · Perlu diperiksa':''}</p>
@@ -178,7 +178,7 @@ function Transactions({client,machine,links,placements}:Pick<Props,'client'>&{ma
               file:btoa(binary),machine:machine.id,digest:await previewDigest(bytes,links),
               clockOk:fields.get('clock')==='ok',from:localTimestamp(fields,'from'),to:localTimestamp(fields,'to'),
             }})
-            if (error || !data) throw 'Impor belum dikonfirmasi. Periksa jam, batas cakupan dan konflik ID. Muat ulang pemetaan lalu ulangi pratinjau.'
+            if (error || !data) throw 'Impor belum dikonfirmasi. Periksa jam, batas cakupan, dan konflik ID. Muat ulang pemetaan. Buka kembali pratinjau.'
             confirm(data)
           })
         }}><fieldset disabled={busy||!!confirmed}>
@@ -186,19 +186,19 @@ function Transactions({client,machine,links,placements}:Pick<Props,'client'>&{ma
             <option value="review">Belum pasti atau meleset</option><option value="ok">Sudah diperiksa</option>
           </select></label>
           <label>Cakupan ekspor<select value={full?'yes':'no'} onChange={e=>{complete(e.target.value==='yes');check(false)}}>
-            <option value="no">Parsial atau belum pasti</option><option value="yes">Lengkap untuk rentang berikut</option>
+            <option value="no">Sebagian atau belum pasti</option><option value="yes">Lengkap untuk rentang berikut</option>
           </select></label>
           {full&&<>
-            <p>Isi batas ekspor yang sudah diperiksa, termasuk jendela awal hingga sesi terakhir selesai. Zona {machine.zone}.</p>
+            <p>Masukkan batas waktu ekspor yang sudah diperiksa. Sertakan waktu sejak absen dibuka hingga sesi terakhir selesai. Zona waktu {machine.zone}.</p>
             <div onChange={()=>check(false)}>
               <LocalTimeField name="from" label="mulai"/>
-              <LocalTimeField name="to" label="akhir (eksklusif)"/>
+              <LocalTimeField name="to" label="akhir (tidak termasuk)"/>
             </div>
           </>}
-          <label><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/> Saya sudah memeriksa mesin, waktu, cakupan dan karyawan untuk simulasi ini.</label>
+          <label><input type="checkbox" checked={checked} onChange={e=>check(e.target.checked)}/> Saya sudah memeriksa mesin, waktu, cakupan, dan karyawan untuk simulasi ini.</label>
           <button className="primary" disabled={!checked}>Konfirmasi impor uji</button>
         </fieldset></form>
-        {confirmed&&<p role="status">Impor uji tersimpan · {confirmed.added} transaksi baru · {confirmed.duplicates} duplikat dalam batch.</p>}
+        {confirmed&&<p role="status">Impor uji tersimpan · {confirmed.added} transaksi baru · {confirmed.duplicates} duplikat dalam impor ini.</p>}
       </>}
     </>}
   </section>

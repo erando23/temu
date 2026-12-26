@@ -113,7 +113,15 @@ select pg_temp.uid(7),business_id,employee_id,outlet_id,id,'2025-11-01','Asia/Ja
 insert into private.work_sessions values
   (pg_temp.uid(7),pg_temp.uid(7),'2025-11-01 08:00+07','2025-11-01 12:00+07','Rimbun');
 select pg_temp.act(3);
-select is(team_status(pg_temp.uid(1),'2025-11-01')->'rows'->0->>'state','missing','Belum ada bukti tanpa alpa');
+select is(team_status(pg_temp.uid(1),'2025-11-01')->'rows'->0->>'state','absent','Tidak absen setelah tutup');
+select throws_ok($q$select contest_absence(pg_temp.uid(7),'Hadir')$q$,'42501',null,'Tidak bisa menyanggah sesi orang lain');
+select pg_temp.act(2);
+select throws_ok($q$select contest_absence(pg_temp.uid(7),'   ')$q$,'23514',null,'Alasan wajib diisi');
+select lives_ok($q$select contest_absence(pg_temp.uid(7),'Hadir pukul delapan')$q$,'Sanggahan sesi sendiri');
+select is((select item->>'state' from jsonb_array_elements(my_schedule('2025-10-27')->'outcomes') item where item->>'sessionId'=pg_temp.uid(7)::text),'absent','Sanggahan bukan bukti hadir');
+select pg_temp.act(3);
+select is(attendance_month('2025-11-01',pg_temp.uid(1))->'sessions'->0->>'appeal','Hadir pukul delapan','Captain menerima alasan');
+select is(captain_home()->'sites'->0->>'appealDay','2025-11-01','Captain mendapat tautan sanggahan');
 create temp table witness as select propose_time(pg_temp.uid(1),pg_temp.uid(7),'2025-11-01 08:00','Disaksikan Captain') id;
 select pg_temp.act(5);
 select decide_time(id,true,'Dikonfirmasi saksi') from witness;

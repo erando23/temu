@@ -9,25 +9,25 @@ import './attendance.css'
 
 import { locate, type PositionSample } from './location'
 export type { PositionSample } from './location'
-export type Receipt={id:Id,sessionId:Id,receivedAt:Instant,status:'pending'|'recorded'}
+export type Receipt={outlet?:string,id:Id,sessionId:Id,receivedAt:Instant,status:'pending'|'recorded'}
 
 const messages:Record<string,string>={
-  selfie_required:'Lokasi berubah jauh dalam waktu singkat. Ambil selfie untuk diperiksa Owner, lalu pindai QR baru.',
-  invalid_selfie:'Foto tidak terbaca. Ambil selfie lagi atau hubungi Captain.',
-  location_rejected:'QR ditolak karena perubahan lokasi berulang. Temui Captain untuk pemeriksaan manual.',
-  network:'Periksa koneksi internet dan bukti di Jadwal sebelum mencoba lagi.',
-  camera:'Izinkan kamera di pengaturan peramban. Tutup aplikasi kamera lain lalu coba lagi.',
-  location:'Izinkan lokasi dan aktifkan GPS di HP, lalu coba lagi.',
-  invalid_location:'Lokasi tidak terbaca. Aktifkan GPS dan coba lagi.',
-  weak_location:'Sinyal GPS lemah. Dekati area terbuka lalu coba lagi.',
-  outside_radius:'Lokasi di luar radius outlet. Pastikan kamu berada di outlet yang benar.',
+  selfie_required:'Lokasi berubah jauh dalam waktu singkat. Ambil swafoto untuk diperiksa Manager atau Owner. Pindai QR baru.',
+  invalid_selfie:'Foto tidak terbaca. Ambil ulang swafoto atau hubungi Captain.',
+  location_rejected:'QR ditolak karena lokasi berubah berulang kali. Temui Captain untuk pemeriksaan manual.',
+  network:'Sebelum mencoba lagi, periksa koneksi internet dan bukti masuk di Jadwal.',
+  camera:'Izinkan akses kamera di pengaturan peramban. Tutup aplikasi lain yang memakai kamera. Coba lagi.',
+  location:'Izinkan akses lokasi. Aktifkan GPS di HP. Coba lagi.',
+  invalid_location:'Lokasi tidak terbaca. Aktifkan GPS. Coba lagi.',
+  weak_location:'Sinyal GPS lemah. Dekati area terbuka. Coba lagi.',
+  outside_radius:'Lokasi Anda di luar radius outlet. Pastikan Anda berada di outlet yang benar.',
   session:'Sesi sudah berubah atau belum dibuka. Periksa Jadwal.',
-  device:'Gunakan peramban terdaftar. Buka Perangkat absen di Profil.',
-  wrong_outlet:'QR untuk outlet lain. Pindai QR di outlet tempatmu bertugas.',
+  device:'Gunakan peramban yang terdaftar. Buka Perangkat absen di Profil.',
+  wrong_outlet:'QR ini milik outlet lain. Pindai QR di outlet tempat Anda bertugas.',
   expired_qr:'QR kedaluwarsa. Pindai QR baru di layar outlet.',
   invalid_qr:'QR tidak dikenali. Pindai QR di layar outlet.',
-  fresh_qr:'Tunggu QR baru di layar outlet setelah masuk kembali.',
-  timeout:'QR belum terbaca. Arahkan kamera ke seluruh kode di layar.',
+  fresh_qr:'Setelah masuk kembali, tunggu QR baru di layar outlet.',
+  timeout:'QR belum terbaca. Pastikan seluruh kode di layar terlihat di kamera.',
 }
 
 export async function submitQR(sessionId:Id, qr:string, location:PositionSample, deviceId:Id,selfie?:string):Promise<Receipt> {
@@ -97,7 +97,7 @@ export function Scan({active,session,receipt,refresh,stale,review}:{
   const video=useRef<HTMLVideoElement>(null)
   const current=useRef<AbortController|null>(null)
   const proof=receipt??saved
-  const helper=session.account.role==='captain'?'Admin':'Captain'
+  const helper=session.account.role==='admin'?'Owner':session.account.role==='employee'?'Captain':'Manager'
   useEffect(()=>{
     if (phase==='scan'||phase==='selfie') panel.current?.scrollIntoView({block:'center'})
   },[phase])
@@ -201,7 +201,7 @@ export function Scan({active,session,receipt,refresh,stale,review}:{
       <CircleCheck size={25} aria-hidden/>
       <div>
         <strong>Absen masuk tercatat pukul {timeText(proof.receivedAt,active.zone)}</strong>
-        <small>{display(active.workDate,{day:'numeric',month:'short',year:'numeric'})} · {session.account.outlet}</small>
+        <small>{display(active.workDate,{day:'numeric',month:'short',year:'numeric'})} · {proof.outlet??session.account.outlet}</small>
         <small>{review||challenge?'Perlu diperiksa '+helper:proof.status==='recorded'?'QR dan lokasi diterima':'Menunggu verifikasi'}</small>
       </div>
     </div>
@@ -211,30 +211,30 @@ export function Scan({active,session,receipt,refresh,stale,review}:{
   return <div className="scan" ref={panel}>
     <div className="scan-camera" hidden={phase!=='scan'&&phase!=='selfie'}>
       <video muted playsInline ref={video}
-        aria-label={phase==='selfie'?'Kamera selfie':'Kamera pemindai QR'} data-testid={phase==='scan'?'pemindai':undefined}/>
+        aria-label={phase==='selfie'?'Kamera swafoto':'Kamera pemindai QR'} data-testid={phase==='scan'?'pemindai':undefined}/>
       {phase==='scan'&&<div className="scan-guide" aria-hidden>
         {qrRead?<CircleCheck size={48}/>:<div/>}
       </div>}
     </div>
     {phase==='selfie'?<>
-      <p>Pastikan wajahmu terlihat. Hanya Owner yang bisa membuka foto ini.</p>
-      <button className="primary" disabled={!available} onClick={capture}>Ambil selfie</button>
+      <p>Pastikan wajah Anda terlihat. Manager dan Owner dapat memeriksa foto ini.</p>
+      <button className="primary" disabled={!available} onClick={capture}>Ambil swafoto</button>
       <button className="primary" onClick={()=>cancel(messages.selfie_required)}>Batal</button>
     </>:phase==='scan'?<>
       <div className="scan-progress" role="status" aria-atomic="true">
         <span data-ready={qrRead}>{qrRead?<CircleCheck aria-hidden/>:<ScanLine aria-hidden/>}{qrRead?'QR terbaca':'Pindai QR'}</span>
         <span data-ready={located}>{located?<CircleCheck aria-hidden/>:<MapPin aria-hidden/>}{located?'GPS siap':'Mencari lokasi'}</span>
-        <small>{qrRead?'Tunggu lokasi terbaca. Tidak perlu memindai lagi.':'Arahkan kamera ke QR outlet. Absen dikirim otomatis.'}</small>
+        <small>{qrRead?'Tunggu hingga lokasi terbaca. Anda tidak perlu memindai ulang.':'Arahkan kamera ke QR outlet. Temu mengirim data absen secara otomatis.'}</small>
       </div>
       <button className="primary" onClick={()=>cancel()}>Batal</button>
     </>:phase==='send'?<p role="status">Memeriksa QR dan lokasi di outlet…</p>:<>
       {problem&&<p role="alert">{problem.replace('Captain',helper)}</p>}
-      {selfie&&<p>Selfie siap dikirim bersama QR berikutnya.</p>}
+      {selfie&&<p>Swafoto siap dikirim bersama QR berikutnya.</p>}
       {stale?reload:challenge&&!selfie?<button className="primary" onClick={front}>Buka kamera depan</button>:
         problem!==messages.location_rejected&&<button className="primary" onClick={scan}><ScanLine aria-hidden size={20}/>{selfie?'Pindai QR baru':problem?'Coba lagi':'Pindai QR untuk absen'}</button>}
-      {selfie&&<button className="primary" onClick={()=>{setSelfie(undefined);setProblem(messages.selfie_required)}}>Hapus selfie</button>}
-      {problem&&<details><summary>Bantuan {helper}</summary>
-        <p>Temui {helper} dan sebutkan jam kejadian serta kendalanya.</p>
+      {selfie&&<button className="primary" onClick={()=>{setSelfie(undefined);setProblem(messages.selfie_required)}}>Hapus swafoto</button>}
+      {problem&&<details><summary>Bantuan dari {helper}</summary>
+        <p>Temui {helper}. Jelaskan kendala dan sebutkan waktu kejadian.</p>
       </details>}
     </>}
   </div>

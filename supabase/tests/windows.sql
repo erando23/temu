@@ -25,7 +25,7 @@ update placements set ends_on='2026-01-01',ends_at='2026-01-01 00:00+07' where e
 insert into placements(business_id,employee_id,outlet_id,starts_on)
  select business_id,employee_id,pg_temp.uid(7),ends_on from placements where employee_id=pg_temp.uid(2);
 update placements set ends_on='2025-12-31',ends_at='2025-12-31 10:45+07' where employee_id=pg_temp.uid(4);
-update employees set active=false where id=pg_temp.uid(4);
+update employees set role='employee', active=false where id=pg_temp.uid(4);
 select is((select count(*) from private.active_sessions where employee_id=pg_temp.uid(4)),1::bigint,'Sesi sesudah resign tidak aktif');
 select set_open_minutes(pg_temp.uid(1),0);
 select p208_import(pg_temp.uid(5),pg_temp.uid(5),m.id,p208_setup()->'mappings',

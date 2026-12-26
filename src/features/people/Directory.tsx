@@ -1,3 +1,4 @@
+import {displayText} from '../../app/displayText'
 import { display } from '../schedule/pattern'
 import { ReviewAccount } from '../account/Profile'
 import { createContext, useContext, useEffect, useState, type FormEvent } from 'react'
@@ -10,9 +11,9 @@ import './directory.css'
 
 export const TeamRoute = createContext<URL | null>(null)
 const root = '/profil/tim'
-const roles = {employee:'Karyawan', captain:'Captain', admin:'Admin', owner:'Owner'}
-const titles = { '': 'Karyawan', detail:'Detail karyawan', edit:'Edit karyawan', baru:'Tambah karyawan',
-  pindah:'Pindah outlet', status:'Resign dan rekrut ulang', akses:'Hak akses' }
+const roles = {employee:'Karyawan', captain:'Captain', purchasing:'Purchasing', admin:'Manager', owner:'Owner'}
+const titles = { '': 'Karyawan', detail:'Rincian karyawan', edit:'Ubah data karyawan', baru:'Tambah karyawan',
+  pindah:'Pindah outlet', status:'Pengunduran diri dan perekrutan ulang', akses:'Hak akses' }
 
 export type Person = {
   id: Id, name: string, position: string, role: keyof typeof roles, active: boolean, nik: string,
@@ -40,7 +41,7 @@ export function Directory({client,role,canReadRoster}: Props) {
   const page = url?.pathname.slice(root.length+1) as keyof typeof titles
   if (!manager && role !== 'captain' && !(role === 'employee' && canReadRoster)) return url ? <h1>Akses dibatasi</h1> : null
   if (!url) return <a className="install-link" href={root}><UsersRound size={18} aria-hidden/>Karyawan<ChevronRight size={18} aria-hidden/></a>
-  if ((!manager && page) || (page === 'akses' && role !== 'owner')) return <h1>Akses dibatasi</h1>
+  if ((!manager && page)) return <h1>Akses dibatasi</h1>
   const origin=url.searchParams.get('outlet')??''
   const resigned=url.searchParams.get('resign')==='1'
   const back=origin?'?outlet='+encodeURIComponent(origin)+(resigned?'&resign=1':''):''
@@ -76,7 +77,7 @@ function PeopleList({records,role,initialSite,resigned}:{
     </label>
     <div className="people-tabs" role="group" aria-label="Status karyawan">
       <button aria-pressed={active} onClick={()=>setActive(true)}>Aktif · {count}</button>
-      <button aria-pressed={!active} onClick={()=>setActive(false)}>Resign · {scoped.length-count}</button>
+      <button aria-pressed={!active} onClick={()=>setActive(false)}>Mengundurkan diri · {scoped.length-count}</button>
     </div>
     {!rows.length&&<p className="muted">{needle?'Tidak ada hasil pencarian.':'Tidak ada karyawan dengan status ini.'}</p>}
     <div>
@@ -89,12 +90,12 @@ function PeopleList({records,role,initialSite,resigned}:{
               <small id={'job-'+p.id}>{p.position} · {p.nik}</small>
               {site==='all'&&<small>{outlets.find(o=>o.id===p.outlet_id)?.name}</small>}
               {p.role!=='employee'&&<em>{roles[p.role]}</em>}
-              {p.active&&p.status!=='Aktif'&&<em>{p.status}</em>}
+              {p.active&&p.status!=='Aktif'&&<em>{displayText(p.status)}</em>}
               {review&&<em>Periksa {[review.profile&&'profil',review.device&&'perangkat'].filter(Boolean).join(' & ')}</em>}
             </span>
           </a>
           {p.active&&canEdit(p,self,role)?
-            <a className="person-pencil" href={to('edit',p.id)+context} aria-label={'Edit '+p.name} aria-describedby={'job-'+p.id}><Pencil size={17} aria-hidden/></a>:
+            <a className="person-pencil" href={to('edit',p.id)+context} aria-label={'Ubah '+p.name} aria-describedby={'job-'+p.id}><Pencil size={17} aria-hidden/></a>:
             <ChevronRight className="row-arrow" size={17} aria-hidden/>}
         </div>
       })}
@@ -151,7 +152,7 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
   const site = outlets.find(o=>o.id===selected)??outlets.find(o=>o.id===records.home)??outlets[0]
   const editable = person&&canEdit(person,self,role)
   const context='&outlet='+encodeURIComponent(origin||current?.id||site.id)+(resigned?'&resign=1':'')
-  if(page==='akses'&&role==='owner') return <Roles people={people} outlets={outlets} client={client}
+  if(page==='akses'&&manager) return <Roles people={people} outlets={outlets} client={client}
     initialSite={outlets.some(o=>o.id===origin)?origin:records.home}/>
   if(manager&&!page) return <PeopleList records={records} role={role} initialSite={origin} resigned={resigned}/>
   const starting = page==='baru' || (page==='status' && !person?.active)
@@ -168,22 +169,22 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
   if (page==='detail'&&person) return <section className="panel team employee-card">
     <div className="identity">
       <span className="monogram" aria-hidden>{initials(person.name)}</span>
-      <div><h2>{person.name}</h2><p className="muted">{person.nik} · {person.status}</p></div>
+      <div><h2>{person.name}</h2><p className="muted">{person.nik} · {displayText(person.status)}</p></div>
     </div>
     <dl>
       <div><dt>Outlet</dt><dd>{current?.name}</dd></div>
       <div><dt>Jabatan</dt><dd>{person.position}</dd></div>
       <div><dt>Peran akun</dt><dd>{roles[person.role]}</dd></div>
-      <div><dt>Di outlet sejak</dt><dd>{display(person.starts_on,{dateStyle:'medium'})}</dd></div>
+      <div><dt>Bekerja di outlet ini sejak</dt><dd>{display(person.starts_on,{dateStyle:'medium'})}</dd></div>
       <div><dt>Masa kerja sejak</dt><dd>{display(person.service_from,{dateStyle:'medium'})}</dd></div>
     </dl>
     {editable&&person.active&&<div className="person-actions">
-      <a className="primary" href={to('edit',person.id)+context}><Pencil size={16} aria-hidden/>Edit data</a>
+      <a className="primary" href={to('edit',person.id)+context}><Pencil size={16} aria-hidden/>Ubah data</a>
       {person.status==='Aktif'&&<a href={to('pindah',person.id)+context}>Pindah outlet</a>}
     </div>}
     {editable&&person.active&&person.status!=='Terjadwal'&&<ReviewAccount client={client} person={person.id}/>}
     {editable&&(person.active||role==='owner')&&
-      <a className="employment-link" href={to('status',person.id)+context}>{person.active?'Catat resign':'Rekrut ulang'}</a>}
+      <a className="employment-link" href={to('status',person.id)+context}>{person.active?'Catat pengunduran diri':'Rekrut ulang'}</a>}
   </section>
   if(page==='edit'&&(!person?.active||!editable)) return <p>Akses dibatasi</p>
   if ((page==='detail' || page==='pindah' || page==='status') &&
@@ -202,10 +203,10 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
       setNotice(success)
     } catch (failure) {
       const code=(failure as {code?:string})?.code
-      if(code==='40001') return setError('Data sudah berubah. Muat ulang sebelum mengedit kembali.')
+      if(code==='40001') return setError('Data sudah berubah. Muat ulang data sebelum mengubahnya.')
       if(code==='42501') return setError('Akses dibatasi. Periksa izin dan status karyawan.')
-      if(page==='baru') return setError('Akun belum dibuat. Periksa nomor HP, outlet, tanggal mulai dan koneksi.')
-      setError('Belum tersimpan. Periksa kembali isian, izin dan koneksi.')
+      if(page==='baru') return setError('Akun belum dibuat. Periksa nomor HP, outlet, tanggal mulai, dan koneksi.')
+      setError('Data belum tersimpan. Periksa isian, izin, dan koneksi.')
     } finally {
       setBusy(false)
     }
@@ -223,7 +224,7 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
     }),'Perubahan tersimpan.')
     if (page==='baru') {
       if (!loginEmail(fields.phone)) return setError('Masukkan nomor HP Indonesia yang valid.')
-      return save(() => client.functions.invoke('accounts',{body:fields}), 'Akun dibuat. Sampaikan sandi awal secara pribadi.')
+      return save(() => client.functions.invoke('accounts',{body:fields}), 'Akun dibuat. Sampaikan kata sandi awal secara pribadi.')
     }
     const operation = page==='pindah' ? 'transfer' : person?.active ? 'resign' : 'rehire'
     void save(() => client.rpc('change_employment',{person:id,operation,effective:today,...fields}), 'Perubahan status tersimpan.')
@@ -247,38 +248,38 @@ function Team({client,role,page,id,origin,resigned}: Props & {page:keyof typeof 
         <label>Jabatan<input name="position" required maxLength={80} list="jobs" defaultValue={person?.position}/></label>
         <datalist id="jobs">{jobs.map(job=><option key={job} value={job}/>)}</datalist>
         {page==='edit'?<>
-          <p className="muted">Jabatan menentukan pilihan shift. Peran akun dan jadwal yang sudah terbit tetap sama.</p>
+          <p className="muted">Jabatan menentukan pilihan shift. Peran akun dan jadwal yang sudah terbit tidak berubah.</p>
           <button className="primary">Simpan perubahan</button>
         </>:<>
           <label>Tanggal mulai<input type="date" name="starts_on" required {...dateInput}/></label>
           <label>Peran akun<select name="role">
-            <option value="employee">Karyawan</option><option value="captain">Captain</option>
-            {role==='owner'&&<option value="admin">Admin</option>}
+            <option value="employee">Karyawan</option><option value="purchasing">Purchasing</option><option value="captain">Captain</option>
+            {role==='owner'&&<option value="admin">Manager</option>}
           </select></label>
           <h2>Akses masuk</h2>
           <label>Nomor HP<input type="tel" name="phone" required autoComplete="off" placeholder="08…"/></label>
           <div className="password-field">
-            <label>Sandi awal (minimal 8 karakter)<input type={visible?'text':'password'} name="password" autoComplete="new-password" required minLength={8} maxLength={72}/></label>
-            <button type="button" className="plain" aria-label={visible?'Sembunyikan sandi':'Tampilkan sandi'} onClick={()=>showPassword(!visible)}>
+            <label>Kata sandi awal (minimal 8 karakter)<input type={visible?'text':'password'} name="password" autoComplete="new-password" required minLength={8} maxLength={72}/></label>
+            <button type="button" className="plain" aria-label={visible?'Sembunyikan kata sandi':'Tampilkan kata sandi'} onClick={()=>showPassword(!visible)}>
               {visible?<EyeOff size={19}/>:<Eye size={19}/>}
             </button>
           </div>
-          <p className="muted">NIK dibuat otomatis. Sampaikan sandi awal langsung kepada karyawan.</p>
+          <p className="muted">Temu membuat NIK secara otomatis. Sampaikan kata sandi awal langsung kepada karyawan.</p>
           <button className="primary">Buat akun</button>
         </>}
       </>}
       {(page==='pindah' || page==='status') && person && <>
         <h2>{person.name} · {person.nik}</h2>
-        <p>{current?.name} · {person.status}</p>
+        <p>{current?.name} · {displayText(person.status)}</p>
         {page==='status' && person.active ? <>
           <label><input type="checkbox" required/> Saya setuju menutup akses dan mencabut izin tambahan hari ini.</label>
-          <button className="primary">Catat resign</button>
+          <button className="primary">Catat pengunduran diri</button>
         </> : <>
           <label>Outlet tujuan<select name="site" required value={selected} onChange={e=>setSelected(e.target.value)}>
             <option value="" disabled>Pilih outlet</option>
             {options.filter(o => page==='status' || o.key!==current?.id)}
           </select></label>
-          <label>Tanggal efektif<input type="date" name="effective" required min={today} {...dateInput}/></label>
+          <label>Tanggal berlaku<input type="date" name="effective" required min={today} {...dateInput}/></label>
           {page==='status' && <label>Masa kerja diakui sejak<input type="date" name="credited_from" required defaultValue={person.service_from}/></label>}
           <button className="primary">{page==='pindah' ? 'Setujui perpindahan' : 'Rekrut ulang'}</button>
         </>}

@@ -1,4 +1,6 @@
 .superpowers/
+graphify-out/
+output/
 node_modules/
 dist/
 coverage/

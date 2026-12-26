@@ -22,7 +22,7 @@ select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2030-12-31
 select lives_ok($$select save_schedule(pg_temp.uid(1),jsonb_set(pg_temp.entry('2032-01-05','off','[]'),'{0,person}',to_jsonb(pg_temp.uid(3))))$$,'Jadwal pribadi Captain');
 create temporary table own_draft as select (team_schedule(pg_temp.uid(1),'2032-01-05')#>>'{days,0,id}')::uuid id;
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'Captain menyetujui jadwal sendiri sebelum mulai');
-select is(jsonb_array_length(team_schedule(pg_temp.uid(1),'2032-01-05')->'required'),21,'Hitung seluruh tanggal penempatan tiga anggota Melati');
+select is(jsonb_array_length(team_schedule(pg_temp.uid(1),'2032-01-05')->'required'),14,'Jadwal mingguan hanya mewajibkan Captain dan staf');
 select save_schedule(pg_temp.uid(1),pg_temp.entry('2025-03-03','off','[]',who=>3));
 select throws_ok($$select publish_schedule(pg_temp.uid(1),'2025-03-03',array[(team_schedule(pg_temp.uid(1),'2025-03-03')#>>'{days,0,id}')::uuid])$$,'42501',null,'Captain tidak menyetujui jadwal sendiri setelah mulai');
 select publish_schedule(pg_temp.uid(1),'2025-03-03',array[(team_schedule(pg_temp.uid(1),'2025-03-03')#>>'{days,0,id}')::uuid],false);
@@ -31,23 +31,17 @@ update own_draft set id=(team_schedule(pg_temp.uid(1),'2032-01-05')#>>'{days,1,i
 select pg_temp.act(4);
 select lives_ok($$select publish_schedule(pg_temp.uid(1),'2032-01-05',array[(select id from own_draft)])$$,'Admin dapat menyetujui jadwal Captain mendatang');
 select pg_temp.act(3);
--- An Admin still cannot approve their own schedule, even in a weekly batch.
 select pg_temp.act(4);
-select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>3) ||
-  pg_temp.entry('2033-01-03','off','[]',who=>4) || pg_temp.entry('2033-01-03','off','[]'));
+select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>4))$$,
+ '42501',null,'Manager tidak dapat dijadwalkan lewat editor mingguan');
+select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-03','off','[]',who=>3) || pg_temp.entry('2033-01-03','off','[]'));
 create temporary table upcoming as select (d->>'id')::uuid id,(d->>'person')::uuid person
   from jsonb_array_elements(team_schedule(pg_temp.uid(1),'2033-01-03')->'days') d;
 select is((select (o->>'pending')::int from jsonb_array_elements(manager_home()->'sites') o
   where o->>'id'=pg_temp.uid(1)::text),2,'Beranda Admin menghitung draf biasa dan Captain tanpa jadwal pribadi');
-select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming))$$,
- '42501',null,'Satu jadwal pribadi membatalkan seluruh persetujuan');
-select throws_ok($$select publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person=pg_temp.uid(4)))$$,
- '42501',null,'Admin tidak menyetujui jadwal pribadi');
-select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person<>pg_temp.uid(4))),2,
+select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming)),2,
  'Admin menyetujui jadwal tim dan Captain buatannya sebelum mulai');
 select pg_temp.act(5);
-select is(publish_schedule(pg_temp.uid(1),'2033-01-03',array(select id from upcoming where person=pg_temp.uid(4))),1,
- 'Owner menyetujui jadwal pribadi Admin');
 select save_schedule(pg_temp.uid(1),pg_temp.entry('2033-01-10','off','[]',who=>3));
 select is(publish_schedule(pg_temp.uid(1),'2033-01-10',array[(team_schedule(pg_temp.uid(1),'2033-01-10')#>>'{days,0,id}')::uuid]),1,
  'Owner menyetujui jadwal Captain buatannya sebelum mulai');
@@ -108,7 +102,7 @@ select throws_ok($$select save_schedule(pg_temp.uid(1),pg_temp.entry('2032-02-03
   'P0001','Jenis shift tidak diizinkan untuk jabatan ini.','Captain tanpa izin tidak dapat Split');
 select throws_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'42501',null,'Captain tidak mengizinkan diri sendiri');
 select pg_temp.act(4);
-select throws_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'42501',null,'Admin tidak dapat mengubah izin Split');
+select lives_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'Manager mengubah izin Split');
 select pg_temp.act(5);
 select lives_ok($$select set_split_permission(pg_temp.uid(1),pg_temp.uid(3),true)$$,'Owner memberi izin Split');
 select pg_temp.act(3);

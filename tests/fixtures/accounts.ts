@@ -9,7 +9,7 @@ if (url !== 'http://127.0.0.1:55321' || !key.startsWith('sb_publishable_')) thro
 const client = () => createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}})
 const password = 'TemuTes!2026'
 export const token = () => randomUUID()
-function sql(input:string) {
+export function sql(input:string) {
   execFileSync('docker',['exec','-i','supabase_db_temu-fondasi','psql','-U','postgres','-v','ON_ERROR_STOP=1','-1','-q'],{input})
 }
 export async function login(page:Page,phone:string,secret=password) {
@@ -25,14 +25,14 @@ type Accounts = Record<'worker'|'moving'|'slow'|'fresh'|'other'|'admin'|'owner'|
 const fixture = base.extend<{}, {accounts:Accounts,extraWorkers:number,suite:string}>({
   suite:['',{scope:'worker',option:true}],
   extraWorkers:[0,{scope:'worker',option:true}],
-  accounts:[async ({extraWorkers},use) => {
+  accounts:[async ({extraWorkers,suite},use) => {
     const business = randomUUID(), site = randomUUID()
     const accounts = {} as Accounts
     const prefix = '0801'+randomInt(1000000,9999999)
     const records = [
       ['worker','Lina','employee'],['slow','Toni','employee'],['fresh','Luna','employee'],['other','Rudi','employee'],
       ['admin','Sari','admin'],['owner','Adi','owner'],['captain','Ayu','captain'],['moving','Rio','employee'],
-      ...Array.from({length:extraWorkers},(_,i)=>[`extra${i}`,`Staf ${i}`,'employee'] as const),
+      ...Array.from({length:extraWorkers},(_,i)=>[`extra${i}`,`Staf ${i}`,['monthly','pilot','recovery','password'].includes(suite)?'purchasing':'employee'] as const),
     ] as const
     sql(`insert into businesses (id,name) values ('${business}','Temu E2E');
       insert into outlets(id,business_id,name) values ('${site}','${business}','Melati');
@@ -75,6 +75,22 @@ const fixture = base.extend<{}, {accounts:Accounts,extraWorkers:number,suite:str
       }
       sql(`create temporary table fixture_users on commit drop as
           select id from employees where business_id='${business}';
+        delete from private.loan_entries where loan_id in (select id from private.loans where business_id='${business}');
+        delete from private.cash_events where slip in (select id from private.payslips where business_id='${business}');
+        delete from private.report_times where person in (${ids});
+        delete from private.notice_reads where person in (${ids});
+        delete from private.notice_rules where business_id='${business}';
+        delete from private.bulletins where business_id='${business}';
+        delete from private.payslips where business_id='${business}';
+        delete from private.loans where business_id='${business}';
+        delete from private.debt_period_locks where person in (${ids});
+        delete from private.pay_inputs where business_id='${business}';
+        delete from private.reviews where business_id='${business}';
+        delete from private.sop_types where business_id='${business}';
+        delete from private.review_rules where business_id='${business}';
+        delete from private.day_decisions where reviewer in (${ids});
+        delete from private.staff_requests where business_id='${business}';
+        delete from private.absence_appeals where employee_id in (${ids});
         delete from private.attendance_locks where employee_id in (${ids});
         delete from private.time_proposals where author_id in (${ids});
         delete from private.p208_logs where employee_id in (${ids});
@@ -95,7 +111,7 @@ const fixture = base.extend<{}, {accounts:Accounts,extraWorkers:number,suite:str
         delete from businesses where id='${business}';
         delete from auth.users where id in (select id from fixture_users);`)
     }
-  },{scope:'worker'}],
+  },{scope:'worker',timeout:120000}],
 })
 export const test = fixture.extend<{saved:boolean}>({
   saved:[true,{option:true}],

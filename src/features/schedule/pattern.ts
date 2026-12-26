@@ -20,7 +20,7 @@ export const timeText=(instant:string,zone:string)=>clock(instant,zone).replace(
 const endTime=(s:Session)=>clock(s.end,s.zone).replace(/^00:00$/,'24:00')
 export function hours(s:Session) {
   const from=clock(s.start,s.zone), to=endTime(s)
-  return (from+'–'+to).replaceAll(':','.')+(to<from?' (+1 hari)':'')
+  return (from+'–'+to).replaceAll(':','.')+(to<from?' (hari berikutnya)':'')
 }
 export const offset=(date:DateKey,n:number)=>new Date(+new Date(date)+n*86400000).toISOString().slice(0,10)
 export const monday=(date:DateKey)=>offset(date,-((new Date(date).getUTCDay()+6)%7))

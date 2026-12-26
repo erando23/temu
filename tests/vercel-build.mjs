@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {join} from 'node:path'
 
@@ -19,7 +19,9 @@ test('Git build serves the PWA, deep links and protected Vercel functions',async
    assert(config.rewrites.some(r=>r.source==='/'+path+'/:rest*'&&r.destination==='/index.html'))
  }
  assert(existsSync(join(config.outputDirectory,'sw.js')))
- for(const name of ['check-in','issue-qr','team-status','accounts']){
+ const actions=['accounts','check-in','issue-qr','p208','payroll','team-status']
+ assert.deepEqual(readdirSync('.temu-build/api').sort(),actions.map(name=>name+'.mjs'))
+ for(const name of actions){
    const {default:handler}=await import('../api/'+name+'.mjs')
    const response=await handler.fetch(new Request('https://example.org/api/'+name,{method:'POST',body:'{}'}))
    assert.equal(response.status,name==='issue-qr'?403:401)

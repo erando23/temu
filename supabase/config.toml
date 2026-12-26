@@ -18,6 +18,9 @@ port = 55324
 site_url = "http://127.0.0.1:5173"
 enable_signup = false
 minimum_password_length = 8
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
 [auth.email]
 enabled = true
 enable_confirmations = true
@@ -44,4 +47,8 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.team-status]
+verify_jwt = false
+
+[functions.payroll]
+# The caller's JWT is validated by PostgREST before reading any source.
 verify_jwt = false

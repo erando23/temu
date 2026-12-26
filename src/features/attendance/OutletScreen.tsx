@@ -9,7 +9,8 @@ import { useAction } from '../account/account'
 import './attendance.css'
 
 type Code={qr:string,outlet:string,zone:string,serverTime:string,seconds:number}
-type Outlet={restricted?:boolean,id:string,name:string,lat:number|null,lng:number|null,radius:number|null,seconds:number|null,minutes:number,grace:number}
+const shiftLabels={morning:'Pagi',night:'Malam',long:'Full',split:'Split',kitchen:'DAPUR Produksi'}
+type Outlet={restricted?:boolean,id:string,name:string,lat:number|null,lng:number|null,radius:number|null,seconds:number|null,minutes:number,grace:number,windows?:Record<string,number>}
 
 const hosted=import.meta.env.VITE_TEMU_API==='vercel'
 type Screen={credential?:string,mode?:'remember'|'resume'|'forget',confirm?:boolean}
@@ -28,7 +29,7 @@ function useCode(client?:SupabaseClient,site?:string) {
     let request:AbortController
     const unavailable=()=>{
       setCode(undefined)
-      setProblem(screen?.mode==='forget'?'Akses belum terputus. Periksa internet lalu coba lagi.':'Periksa koneksi internet layar outlet.')
+      setProblem(screen?.mode==='forget'?'Akses masih aktif. Periksa koneksi internet. Coba lagi.':'Periksa koneksi internet pada layar outlet.')
     }
     async function load() {
       clearTimeout(next)
@@ -54,7 +55,7 @@ function useCode(client?:SupabaseClient,site?:string) {
             if(screen?.mode==='forget') throw Error()
             setScreen(undefined)
             setCode(undefined)
-            setProblem('Kode layar tidak berlaku. Minta kode baru kepada Admin.')
+            setProblem('Kode layar tidak berlaku. Minta kode baru kepada Manager.')
             return
           }
           if (!result.ok) throw Error()
@@ -62,7 +63,7 @@ function useCode(client?:SupabaseClient,site?:string) {
           if(stopped||current!==request) return
           if(data.connected===false){
             setCode(undefined)
-            setProblem(screen?.confirm?'Browser tidak menyimpan akses. Izinkan cookie atau buka tanpa mencentang Ingat layar.':'')
+            setProblem(screen?.confirm?'Peramban tidak menyimpan akses. Izinkan cookie atau buka layar tanpa mencentang “Ingat layar ini selama 90 hari”.':'')
             setScreen(undefined)
             return
           }
@@ -114,7 +115,7 @@ function useCode(client?:SupabaseClient,site?:string) {
 function QRImage({code}:{code:Code}){
   return <>
     <QRCodeCanvas value={code.qr} size={512} style={{width:'min(52dvh, 100%)',height:'auto'}} level="M" marginSize={4} role="img" aria-label={'QR absen '+code.outlet}/>
-    <p>Di HP, buka Temu dan pilih Pindai QR untuk absen.</p>
+    <p>Buka Temu di HP. Pilih “Pindai QR untuk absen”.</p>
     <p className="muted">Diperbarui otomatis · {new Date(code.serverTime).toLocaleTimeString('id-ID',{timeZone:code.zone,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'short'})}</p>
   </>
 }
@@ -143,7 +144,7 @@ export function OutletScreen() {
         setProblem('')
         setScreen({credential:String(fields.get('code')).trim(),mode:fields.has('remember')?'remember':undefined})
       }}>
-        <p>Masukkan kode layar dari Admin atau Owner outlet.</p>
+        <p>Masukkan kode layar dari Manager atau Owner outlet.</p>
         <label>Kode layar<input required autoComplete="off" type="password" name="code" pattern="[a-f0-9]{32}"/></label>
         {hosted&&<label className="remember-screen"><input type="checkbox" name="remember"/>
           <span>Ingat layar ini selama 90 hari<small>Gunakan hanya di perangkat khusus outlet.</small></span>
@@ -153,7 +154,7 @@ export function OutletScreen() {
       </form>:<>
         {code?<QRImage code={code}/>:problem?<button className="primary" onClick={()=>retry(v=>v+1)}>Coba lagi</button>:
           <p role="status">{forgetting?'Memutus akses layar…':'Memuat QR…'}</p>}
-        {saved&&code&&<small className="muted">Layar tersimpan di browser ini selama 90 hari.</small>}
+        {saved&&code&&<small className="muted">Peramban ini menyimpan akses layar selama 90 hari.</small>}
         {!forgetting&&(code||problem)&&<button className="plain" onClick={()=>{
           setCode(undefined)
           setProblem('')
@@ -181,19 +182,19 @@ export function Rules({client,initialSite}:{client:SupabaseClient,initialSite:st
   },[client,version])
   const outlet=outlets.find(o=>o.id===site)??outlets[0]
   return <div className="account roster rules">
-    <h1>Aturan absensi &amp; QR</h1>
-    {failed?<button className="plain" onClick={()=>retry(v=>v+1)}>Outlet belum termuat · Coba lagi</button>:outlet?<>
+    <h1>Aturan absensi dan QR</h1>
+    {failed?<button className="plain" onClick={()=>retry(v=>v+1)}>Gagal memuat outlet · Coba lagi</button>:outlet?<>
       <section className="panel account">
         <label>Outlet<select value={outlet.id} onChange={e=>setSite(e.target.value)}>
           {outlets.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
         </select></label>
       </section>
-      {outlet.restricted?<p className="panel">Aturan absensi dan QR di {outlet.name} memerlukan izin Owner.</p>:
+      {outlet.restricted?<p className="panel">Anda perlu izin Owner untuk mengatur absensi dan QR di {outlet.name}.</p>:
         <Settings key={outlet.id} client={client} outlet={outlet}
           update={next=>setOutlets(items=>items.map(o=>o.id===next.id?next:o))}/>}
       <div className="actions">
         <a href={'/profil/kehadiran?outlet='+outlet.id}>Kehadiran tim</a>
-        <a href={'/jadwal/jam?outlet='+outlet.id}>Outlet &amp; jam shift</a>
+        <a href={'/jadwal/jam?outlet='+outlet.id}>Outlet dan jam shift</a>
       </div>
     </>:<p role="status">Memuat outlet…</p>}
   </div>
@@ -231,7 +232,7 @@ function Settings({client,outlet,update}:SettingsProps) {
       </button>
       <button onClick={()=>open('time')}><Clock3 aria-hidden/>
         <span>Waktu absen<small>Toleransi {outlet.grace} menit</small>
-          <small>Buka {outlet.minutes} menit sebelum sesi</small></span>
+          <small>Absen dibuka {outlet.minutes} menit sebelum sesi</small></span>
         <ChevronRight aria-hidden/>
       </button>
     </section>
@@ -239,7 +240,7 @@ function Settings({client,outlet,update}:SettingsProps) {
     <section className="panel account qr-tools">
       <div className="intro"><h2>QR outlet</h2><span className="season">{ready?'Siap':'Belum diatur'}</span></div>
       {ready?<><button className="primary" onClick={()=>open('screen')}><QrCode aria-hidden/>Tampilkan QR</button>
-        <p className="muted">QR berganti otomatis. Gunakan layar khusus jika HP ini akan ditinggal di outlet.</p>
+        <p className="muted">Kode QR berganti otomatis. Gunakan layar khusus jika HP ini akan ditinggal di outlet.</p>
         <div className="actions">
           <a href="/layar-qr" target="_blank" rel="noopener">Buka layar khusus</a>
           <button className="plain" onClick={()=>open('replace')}>Ganti kode layar</button>
@@ -273,15 +274,18 @@ function RuleSheet({panel,outlet,client,close,saved,credential}:{
         const fields=new FormData(e.currentTarget)
         const grace=Number(fields.get('grace')),minutes=Number(fields.get('minutes'))
         void run(async()=>{
-          const {error}=await client.rpc('set_attendance_time',{site,minutes,grace})
-          if(error) throw 'Waktu belum tersimpan. Periksa nilai dan hak akses.'
-          saved({...outlet,minutes,grace},'Waktu absen tersimpan.')
+          const windows=Object.fromEntries(Object.keys(shiftLabels).filter(k=>fields.get(k)).map(k=>[k,Number(fields.get(k))]))
+          const {error}=await client.rpc('set_shift_windows',{site,minutes,grace,windows})
+          if(error) throw 'Waktu absen belum tersimpan. Periksa isian dan hak akses.'
+          saved({...outlet,minutes,grace,windows},'Waktu absen tersimpan.')
         })
       }}>
-        <label>Toleransi terlambat (menit)<input type="number" name="grace" inputMode="numeric" min="0" max="1440" required defaultValue={outlet.grace}/></label>
-        <p className="muted">Berlaku untuk sesi yang belum mulai, termasuk jadwal terbit. Tiap sesi Split dihitung terpisah.</p>
-        <label>Buka absen sebelum sesi (menit)<input type="number" name="minutes" inputMode="numeric" min="0" max="1440" required defaultValue={outlet.minutes}/></label>
-        <p className="muted">Waktu buka hanya berubah untuk sesi yang baru dibuat.</p>
+        <label>Toleransi keterlambatan (menit)<input type="number" name="grace" inputMode="numeric" min="0" max="1440" required defaultValue={outlet.grace}/></label>
+        <p className="muted">Berlaku untuk sesi yang belum dimulai, termasuk sesi pada jadwal yang sudah terbit. Setiap sesi Split dihitung terpisah.</p>
+        <label>Waktu buka absen sebelum sesi (menit)<input type="number" name="minutes" inputMode="numeric" min="0" max="1440" required defaultValue={outlet.minutes}/></label>
+        <p className="muted">Perubahan waktu buka absen hanya berlaku untuk sesi baru. Kosongkan kolom di bawah untuk mengikuti waktu outlet. Untuk Split, pengaturan berlaku bagi kedua sesi.</p>
+        {Object.entries(shiftLabels).filter(([k])=>(k==='kitchen')===(outlet.name.trim().toLowerCase()==='dapur produksi')).map(([k,label])=>
+          <label key={k}>{label} · Menit sebelum sesi<input type="number" name={k} min="0" max="1440" inputMode="numeric" placeholder="Ikuti outlet" defaultValue={outlet.windows?.[k]}/></label>)}
         <button className="primary" disabled={busy}>Simpan waktu</button>
       </form>}
       {panel==='location'&&<form className="account" onSubmit={e=>{
@@ -291,20 +295,20 @@ function RuleSheet({panel,outlet,client,close,saved,credential}:{
         const input={site,lat:Number(lat),lng:Number(lng),radius:Number(fields.get('radius')),seconds:Number(fields.get('seconds')),rotate:first}
         void run(async()=>{
           const {data,error}=await client.rpc('configure_qr',input)
-          if(error) throw 'Belum tersimpan. Periksa lokasi, radius dan masa QR.'
+          if(error) throw 'Aturan belum tersimpan. Periksa lokasi, radius, dan masa berlaku QR.'
           saved({...outlet,...input},first?'QR siap digunakan.':'Aturan tersimpan. Tunggu QR berikutnya sebelum memindai.',data)
         })
       }}>
         <button type="button" className="gps-button" disabled={busy} onClick={()=>run(async()=>{
-          const point=await locate().catch(()=>{expand(true);throw 'Izinkan lokasi di peramban atau isi koordinat manual.'})
+          const point=await locate().catch(()=>{expand(true);throw 'Izinkan akses lokasi di peramban atau masukkan koordinat secara manual.'})
           setLat(String(point.latitude))
           setLng(String(point.longitude))
           setAccuracy(Math.ceil(point.accuracy))
         })}><LocateFixed size={18} aria-hidden/>Gunakan lokasi saya</button>
-        {accuracy!==undefined?<p role="status">Akurasi GPS sekitar {accuracy} m. Pastikan Anda di pusat outlet.</p>:
-          <p className="muted">Gunakan GPS saat berada di pusat outlet.</p>}
+        {accuracy!==undefined?<p role="status">Akurasi GPS sekitar {accuracy} m. Pastikan Anda berada di tengah outlet.</p>:
+          <p className="muted">Gunakan GPS saat berada di tengah outlet.</p>}
         <details open={manual} onToggle={e=>expand(e.currentTarget.open)} onInvalidCapture={()=>expand(true)}>
-          <summary>{lat&&lng?'Titik '+Number(lat).toFixed(5)+', '+Number(lng).toFixed(5):'Isi koordinat manual'}</summary>
+          <summary>{lat&&lng?'Titik '+Number(lat).toFixed(5)+', '+Number(lng).toFixed(5):'Masukkan koordinat secara manual'}</summary>
           <div className="slot times">
             <label>Lintang<input name="lat" type="number" min="-90" max="90" step="any" required value={lat} disabled={busy} onChange={e=>{setLat(e.target.value);setAccuracy(undefined)}}/></label>
             <label>Bujur<input name="lng" type="number" min="-180" max="180" step="any" required value={lng} disabled={busy} onChange={e=>{setLng(e.target.value);setAccuracy(undefined)}}/></label>
@@ -312,14 +316,14 @@ function RuleSheet({panel,outlet,client,close,saved,credential}:{
         </details>
         <div className="slot times">
           <label>Radius (m)<input name="radius" type="number" inputMode="numeric" min="10" max="1000" required defaultValue={outlet.radius??80}/></label>
-          <label>Masa QR (detik)<input name="seconds" type="number" inputMode="numeric" min="10" max="120" required defaultValue={outlet.seconds??30}/></label>
+          <label>Masa berlaku QR (detik)<input name="seconds" type="number" inputMode="numeric" min="10" max="120" required defaultValue={outlet.seconds??30}/></label>
         </div>
-        <p className="muted">Radius 10–1.000 meter. Masa QR 10–120 detik.</p>
+        <p className="muted">Radius 10–1.000 meter. Masa berlaku QR 10–120 detik.</p>
         <button disabled={busy} className="primary">{first?'Buat kode layar':'Simpan aturan'}</button>
       </form>}
       {panel==='screen'&&<ManagerQR client={client} site={site}/>}
       {panel==='replace'&&<>
-        <p>Layar lama akan berhenti dan QR yang sedang tampil tidak berlaku lagi. Salin kode baru untuk menyambungkan layar outlet.</p>
+        <p>Layar lama akan berhenti. QR yang tampil tidak akan berlaku lagi. Salin kode baru untuk menghubungkan layar outlet.</p>
         <button className="primary" disabled={busy} onClick={()=>run(async()=>{
           const {data,error}=await client.rpc('rotate_screen',{site})
           if(error||!data) throw 'Kode belum diganti. Periksa koneksi dan hak akses.'
@@ -332,7 +336,7 @@ function RuleSheet({panel,outlet,client,close,saved,credential}:{
         <input aria-label="Kode layar baru" readOnly autoComplete="off" onFocus={e=>e.target.select()} value={credential}/>
         <button className="primary" onClick={()=>run(async()=>{
           try {await navigator.clipboard.writeText(credential);setCopied(true)}
-          catch {throw 'Ketuk kode untuk memilihnya, lalu salin secara manual.'}
+          catch {throw 'Ketuk kode untuk memilihnya. Salin kode secara manual.'}
         })}>{copied?'Kode tersalin':'Salin kode'}</button>
         <button className="plain" onClick={close}>Sembunyikan kode</button>
       </>}

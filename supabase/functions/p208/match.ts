@@ -9,10 +9,8 @@ export type SessionResult={
   sessionId:string,workDate:string,status:'pending'|'verified'|'review'|'missing',verifiedAt:string|null,reason:string
 }
 
-export function lateCategory(start:string,at:string) {
-  const ms=Date.parse(at)-Date.parse(start)
-  return ms<=900000?0:ms<=1800000?1:2
-}
+import {lateCategory} from '../_shared/timing.ts'
+export {lateCategory}
 
 export function sessionResult({session:s,receipt,logs,covered,now,risk}:Evidence,policy:MatchPolicy):SessionResult {
   function result(status:SessionResult['status'],reason:string,verifiedAt:string|null=null):SessionResult {
@@ -21,19 +19,19 @@ export function sessionResult({session:s,receipt,logs,covered,now,risk}:Evidence
   if (risk) return result('review','Periksa perubahan lokasi.')
   if (!logs.length) {
     if (!receipt) return Date.parse(now)<Date.parse(s.start)?result('pending','Sesi belum dimulai.'):
-      result('missing','Belum ada data. Periksa izin, gangguan dan cakupan impor.')
-    return covered?result('review','Hanya QR setelah impor lengkap.'):result('pending','Menunggu impor P208 lengkap.')
+      result('missing','Belum ada data. Periksa izin, gangguan, dan cakupan impor.')
+    return covered?result('review','Impor sudah lengkap. Hanya ada bukti QR.'):result('pending','Menunggu impor P208 selesai.')
   }
-  if (logs.length>1) return result('review','Lebih dari satu transaksi dalam sesi.')
+  if (logs.length>1) return result('review','Ada lebih dari satu transaksi dalam sesi ini.')
   const log=logs[0]
-  if (!log.clockOk || log.verification!=='FP') return result('review','Periksa jam atau metode mesin.')
-  if (!receipt || receipt.sessionId!==s.id) return result('review','Tidak ada QR sesi ini.')
+  if (!log.clockOk || log.verification!=='FP') return result('review','Periksa jam atau metode pencatatan mesin.')
+  if (!receipt || receipt.sessionId!==s.id) return result('review','Tidak ada bukti QR untuk sesi ini.')
   if (lateCategory(s.start,receipt.receivedAt)!==lateCategory(s.start,log.occurredAt))
     return result('review','Kategori keterlambatan berbeda.')
   const delta=Math.abs(Date.parse(receipt.receivedAt)-Date.parse(log.occurredAt))
   const limit=policy.toleranceSeconds
-  if (limit===null) return result('review','Toleransi jam belum disepakati.')
-  if (!Number.isFinite(limit) || !(delta<=limit*1000)) return result('review','Selisih jam di luar toleransi.')
+  if (limit===null) return result('review','Batas toleransi waktu belum disepakati.')
+  if (!Number.isFinite(limit) || !(delta<=limit*1000)) return result('review','Selisih waktu melebihi batas toleransi.')
   return result('verified','QR dan sidik jari sesuai.',log.occurredAt)
 }
 

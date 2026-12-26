@@ -3,7 +3,7 @@ import { OutletScreen } from '../../app/routes'
 import { Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { ArrowRight, Phone } from 'lucide-react'
-import { loginEmail } from '../../../supabase/functions/_shared/phone'
+import { loginEmail, normalizePhone } from '../../../supabase/functions/_shared/phone'
 import { Brand, Shell } from '../../app/Shell'
 import { Landscape } from '../../app/Landscape'
 import { Directory } from '../people/Directory'
@@ -39,7 +39,7 @@ const initial = !screen && url && key?.startsWith('sb_publishable_') ? connect()
 export function App() {
   const [connection,setConnection] = useState(initial)
   if (screen) return <Suspense fallback={<p>Memuat layar…</p>}><OutletScreen/></Suspense>
-  if (!connection) return <Frame><h1>Temu belum terhubung</h1><p>Periksa konfigurasi Supabase lokal.</p></Frame>
+  if (!connection) return <Frame><h1>Temu belum terhubung</h1><p>Periksa pengaturan Supabase lokal.</p></Frame>
   function replace() {
     connection!.retire()
     setConnection(connect())
@@ -68,16 +68,44 @@ function Login({client,notice}:{client:SupabaseClient,notice:string}) {
     setHelp(recovery)
   }
   return <Frame>
-    {help?<div className="account recovery">
-      <h1>Lupa kata sandi?</h1>
-      <p>Hubungi Admin outlet untuk mengatur ulang kata sandi.</p>
-      <p className="access-note">Siapkan nama, NIK karyawan, dan nomor HP terdaftar. Jangan bagikan kata sandi atau kode rahasia.</p>
-      <button className="primary" onClick={()=>switchPage(false)}>Kembali ke halaman masuk</button>
-    </div>:<LoginForm client={client} notice={notice} phone={phone} help={value=>{
+    {help?<Recovery client={client} phone={phone} back={value=>{setPhone(value);switchPage(false)}}/>:<LoginForm client={client} notice={notice} phone={phone} help={value=>{
       setPhone(value)
       switchPage(true)
     }}/>}
   </Frame>
+}
+
+function Recovery({client,phone,back}:{client:SupabaseClient,phone:string,back:(value:string)=>void}){
+  const {run,busy,error}=useAction()
+  const [sent,finish]=useState(false)
+  const [number,change]=useState(phone)
+  return <div className="account recovery">
+    <h1>Lupa kata sandi?</h1>
+    {sent?<>
+      <p role="status">Jika data cocok, pengajuan Anda akan muncul di Persetujuan akun selama 24 jam.</p>
+      <p>Temui Manager untuk verifikasi. Jika Anda Manager, hubungi Owner. Gunakan kata sandi sementara dalam 15 menit setelah persetujuan. Lalu buat kata sandi pribadi.</p>
+    </>:<>
+      <p>Masukkan NIK karyawan dan nomor HP untuk masuk. Manager akan memeriksa identitas Anda. Jika Anda Manager, Owner akan memeriksa pengajuan Anda.</p>
+      <form className="account" onSubmit={e=>{
+        e.preventDefault()
+        const nik=String(new FormData(e.currentTarget).get('nik')).trim()
+        void run(async()=>{
+          const phone=normalizePhone(number)
+          if(!nik||!phone) throw 'Periksa NIK dan nomor HP. Gunakan awalan 08 atau +62.'
+          const {error}=await client.rpc('request_password_reset',{employee_nik:nik,phone})
+          if(error) throw 'Pengajuan belum terkirim. Periksa koneksi. Coba lagi.'
+          finish(true)
+        })
+      }}>
+        <label>NIK karyawan<input name="nik" required maxLength={80} placeholder="NIK dari Temu" autoComplete="off"/></label>
+        <label>Nomor HP<input type="tel" required maxLength={24} autoComplete="tel" placeholder="08xx xxxx xxxx"
+          value={number} onChange={e=>change(e.target.value)}/></label>
+        {error&&<p role="alert">{error}</p>}
+        <button className="primary" disabled={busy}>{busy?'Mengirim…':'Ajukan pengaturan ulang kata sandi'}</button>
+      </form>
+    </>}
+    <button className="plain" disabled={busy} onClick={()=>back(number)}>Kembali ke halaman masuk</button>
+  </div>
 }
 
 function LoginForm({client,notice,phone,help}:{
@@ -88,7 +116,7 @@ function LoginForm({client,notice,phone,help}:{
   return <>
     <div className="access-title">
       <h1>Masuk ke Temu</h1>
-      <p className="muted">Pertama kali masuk? Gunakan kata sandi awal dari Admin.</p>
+      <p className="muted">Pertama kali masuk? Gunakan kata sandi awal dari Manager.</p>
     </div>
     <form className="account sign-in" aria-busy={busy} onSubmit={e=>{
       e.preventDefault()
@@ -100,7 +128,7 @@ function LoginForm({client,notice,phone,help}:{
           throw 'Periksa nomor HP. Gunakan awalan 08 atau +62.'
         }
         const {error}=await client.auth.signInWithPassword({email,password:String(values.get('password'))})
-        if(error) throw error.status===400||error.status===401?'Nomor HP atau kata sandi salah.':'Gagal masuk. Periksa koneksi dan coba lagi.'
+        if(error) throw error.status===400||error.status===401?'Nomor HP atau kata sandi salah.':'Gagal masuk. Periksa koneksi. Jika kata sandi sementara sudah digunakan atau kedaluwarsa, ajukan kembali pengaturan ulang kata sandi.'
       })
     }}>
       <label>Nomor HP<span className="input-line"><Phone aria-hidden/>
@@ -182,7 +210,7 @@ function Gate({client,replace}:{client:SupabaseClient,replace:()=>void}) {
   },[client])
 
   useEffect(()=>{
-    if(failed||!account?.requested||account.registered||account.role!=='employee'||!account.password_changed||!account.profile||account.missing.length) return
+    if(failed||!account?.requested||account.registered||!['employee','purchasing'].includes(account.role)||!account.password_changed||!account.profile||account.missing.length) return
     const check=()=>{if(!document.hidden&&navigator.onLine) refresh(v=>v+1)}
     const timer=setInterval(check,30000)
     document.addEventListener('visibilitychange',check)
@@ -204,11 +232,11 @@ function Gate({client,replace}:{client:SupabaseClient,replace:()=>void}) {
       if (error) throw error
       if (!me || me.id!==user) {
         logout()
-        setNotice('Akun belum aktif. Hubungi Admin di outlet.')
+        setNotice('Akun belum aktif. Hubungi Manager di outlet.')
         return
       }
       const complete = me.password_changed && !!me.profile && !me.missing.length
-      const destination = landing(true,complete,me.role!=='employee'||me.registered)
+      const destination = landing(true,complete,!['employee','purchasing'].includes(me.role)||me.registered)
       const canRead = destination==='/hari-ini' && me.role==='employee' && (await client.rpc('can_access',{
         action:'team_roster',outlet_id:me.outlet_id,subject_id:me.id,
       })).data===true
@@ -229,11 +257,11 @@ function Gate({client,replace}:{client:SupabaseClient,replace:()=>void}) {
   },[client,user,version,device])
 
   if (user===null) return <Login client={client} notice={notice}/>
-  if (failed) return <Frame><p role="alert">Data akun belum dapat dimuat. Periksa koneksi.</p>
+  if (failed) return <Frame><p role="alert">Gagal memuat data akun. Periksa koneksi.</p>
     <button className="primary" onClick={reload}>Coba lagi</button><button className="plain" onClick={logout}>Keluar</button></Frame>
   if (!account || account.id!==user) return <Frame><p role="status">Memeriksa sesi…</p></Frame>
   const props = {account,client,device,reload,logout}
-  if (!account.password_changed || !account.profile || account.missing.length || (account.role==='employee' && !account.registered)) return <Frame><Activation {...props}/></Frame>
+  if (!account.password_changed || !account.profile || account.missing.length || (['employee','purchasing'].includes(account.role) && !account.registered)) return <Frame><Activation {...props}/></Frame>
   return <Shell key={account.id} session={props} owner={account.role==='owner'} name={account.name} timeZone={account.time_zone}
     management={<Directory client={client} role={account.role} canReadRoster={roster}/>}/>
 }

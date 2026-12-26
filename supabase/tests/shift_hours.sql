@@ -15,7 +15,7 @@ select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$
 select pg_temp.act(3);
 select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$,'42501',null,'Captain tidak membuat outlet');
 select pg_temp.act(4);
-select throws_ok($$select create_outlet('Baru','Asia/Jakarta','07:00','21:00')$$,'42501',null,'Admin tidak membuat outlet');
+select lives_ok($$select create_outlet('Cabang','Asia/Jakarta','07:00','21:00')$$,'Manager membuat outlet');
 select throws_ok($$select save_schedule(pg_temp.uid(1),jsonb_build_array(jsonb_build_object('person',pg_temp.uid(2),'day','2032-03-07','kind','regular','choice','regular','sessions','[{"start":"09:00","end":"11:00","theme":"Rimbun"}]'::jsonb)))$$,'P0001',null,'Admin tidak menyimpan pilihan dengan jam yang tidak tersedia');
 select pg_temp.act(5);
 select create_outlet(' Baru ','Asia/Makassar','07:00','21:00');

@@ -87,3 +87,25 @@
 .roster-grants summary { color:var(--accent); font-weight:700; cursor:pointer; font-size:.92rem }
 .roster-grants > * + * { margin-top:.9rem }
 @media(forced-colors:active){ .team .access-toggle input[role=switch] { appearance:auto } }
+
+.team.employee-card .identity {
+  background:linear-gradient(110deg,var(--forest),var(--deep)); color:white;
+  border-radius:16px; padding:1.15rem
+}
+.employee-card .identity .muted { color:var(--soft); margin-top:.25rem }
+.employee-card .identity .monogram { background:var(--lime); color:var(--deep); width:48px; height:48px; font-size:1rem }
+.employee-card > dl div { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center; padding:.4rem 0 }
+.employee-card > dl div + div { border-top:1px solid var(--line) }
+.employee-card .person-actions a:not(.primary) { background:var(--soft); color:var(--accent); border-radius:13px; text-decoration:none }
+.employee-card .review { gap:.7rem }
+.employee-card .review details { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:0 .9rem }
+.employee-card .review details[open] { padding-bottom:1rem }
+.employee-card .review .actions > * { flex:1 1 8rem }
+.employee-card .review .actions .plain,.employee-card .employment-link { color:#962f1d }
+.employee-card .employment-link { text-align:center; font-size:.88rem }
+@media(min-width:42rem) {
+  .employee-card > dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.8rem }
+  .employee-card > dl div,.employee-card > dl div + div { grid-template-columns:1fr; border:0; background:var(--canvas); padding:.8rem; gap:.1rem; border-radius:12px }
+  .employee-card > dl dd { text-align:left }
+  .employee-card > dl div:last-child { grid-column:1/-1 }
+}

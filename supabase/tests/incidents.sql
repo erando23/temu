@@ -7,6 +7,7 @@ create function pg_temp.uid(n int) returns uuid language sql as $$select ('10000
 create function pg_temp.act(n int) returns void language sql as $$
  select set_config('request.jwt.claims',jsonb_build_object('sub',pg_temp.uid(n),'session_id',pg_temp.uid(n))::text,true)::text;
 $$;
+update outlets set closes_at='24:00' where id=pg_temp.uid(1);
 select pg_temp.act(2);
 select register_device(pg_temp.uid(9));
 select pg_temp.act(4);
@@ -36,7 +37,7 @@ create temp table notes as select report_incident(pg_temp.uid(1),pg_temp.uid(2),
 select is(team_status(pg_temp.uid(1),pg_temp.today())->'rows'->0->>'state','review','Catatan menunggu Owner');
 select throws_ok($q$select decide_incident(id,true,'saya') from notes$q$,'42501',null,'Captain tidak menyetujui sendiri');
 select pg_temp.act(4);
-select throws_ok($q$select decide_incident(id,true,'Admin') from notes$q$,'42501',null,'Admin bukan Owner');
+select throws_ok($q$select decide_incident(id,true,' ') from notes$q$,'23514',null,'Manager juga harus memberikan alasan');
 select pg_temp.act(5);
 select throws_ok($q$select decide_incident(id,true,'  ') from notes$q$,'23514',null,'Keputusan perlu alasan');
 select decide_incident(id,true,'Saksi dikonfirmasi') from notes;
@@ -104,7 +105,8 @@ select is(result->'history'->0->>'risk','location_rejected','Risiko versi lama t
 select is(result->'history'->0->'incident'->>'id',pending.id::text,'Laporan lama tetap bisa diperiksa') from board,pending;
 select is(team_status(pg_temp.uid(7),pg_temp.today())->'history','[]'::jsonb,'Tanpa riwayat lintas outlet');
 select is(team_status(pg_temp.uid(1),pg_temp.today()+1)->'history','[]'::jsonb,'Tanpa riwayat lintas hari');
-select decide_incident(id,true,'Saksi mengonfirmasi') from pending;
-select is(team_status(pg_temp.uid(1),pg_temp.today())->'history'->0->>'state','verified','Keputusan berikutnya menutup risiko lama');
+select throws_ok($$select decide_incident(id,true,'Saksi mengonfirmasi') from pending$$,'42501',null,'Jadwal lama tidak bisa disetujui');
+select decide_incident(id,false,'Jadwal sudah diganti') from pending;
+select is(team_status(pg_temp.uid(1),pg_temp.today())->'history'->0->>'state','review','Risiko jadwal lama tetap tercatat');
 select * from finish();
 rollback;

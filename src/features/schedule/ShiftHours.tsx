@@ -20,7 +20,7 @@ export function slotsFor(templates:Template[],job:string,choice:Choice,productio
   return (templates.find(t=>t.choice===choice&&t.job===job)??templates.find(t=>t.choice===choice&&!t.job))?.slots
 }
 export const ranges=(slots:Shift['sessions'])=>slots.map(s=>
-  (s.start+'–'+s.end).replaceAll(':','.')+(s.end<s.start?' (+1 hari)':'')
+  (s.start+'–'+s.end).replaceAll(':','.')+(s.end<s.start?' (hari berikutnya)':'')
 ).join(' · ')
 
 const zones:Record<string,string>={'Asia/Jakarta':'WIB','Asia/Makassar':'WITA','Asia/Jayapura':'WIT'}
@@ -61,7 +61,7 @@ function NewOutlet({client,created,close}:{client:Props['client'],created:(id:st
       void run(async()=>{
         if(!fields.label.trim()) throw 'Isi nama outlet.'
         const {data,error}=await client.rpc('create_outlet',fields)
-        if(error) throw error.code==='P0001'?error.message:'Outlet belum tersimpan. Periksa hak akses dan koneksi.'
+        if(error) throw error.code==='P0001'?error.message:'Data outlet belum tersimpan. Periksa hak akses dan koneksi.'
         created(data)
         close()
       })
@@ -70,7 +70,7 @@ function NewOutlet({client,created,close}:{client:Props['client'],created:(id:st
         <button className="plain" type="button" aria-label="Tutup formulir" disabled={busy} onClick={close}><X/></button>
       </div>
       <OutletFields/>
-      <p className="muted">Jam shift masih kosong. Atur setelah outlet tersimpan.</p>
+      <p className="muted">Jam shift belum diatur. Atur jam shift setelah menyimpan outlet.</p>
       {error&&<p role="alert">{error}</p>}
       <button className="primary" disabled={busy}>Simpan outlet</button>
     </form>
@@ -88,7 +88,7 @@ export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['
     setLoading(true)
     void run(async()=>{
       const {data,error}=await client.from('businesses').select('name,nik_prefix').single()
-      if(error) throw 'Data bisnis belum termuat. Coba lagi.'
+      if(error) throw 'Gagal memuat data bisnis. Coba lagi.'
       setBusiness(data)
     }).finally(()=>setLoading(false))
   }
@@ -96,9 +96,9 @@ export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['
   return <>
     <div className="outlet-hours">
       <div><small>Jam operasional</small>
-        <strong>{start}–{end} · {zones[site.time_zone]}{end<start?' (+1 hari)':''}</strong>
+        <strong>{start}–{end} · {zones[site.time_zone]}{end<start?' (hari berikutnya)':''}</strong>
       </div>
-      <button className="plain" disabled={busy} onClick={open}><Pencil size={15} aria-hidden/>Edit outlet</button>
+      <button className="plain" disabled={busy} onClick={open}><Pencil size={15} aria-hidden/>Ubah data outlet</button>
     </div>
     {notice&&<p role="status">{notice}</p>}
     {!business&&!loading&&error&&<p role="alert">{error}</p>}
@@ -109,13 +109,13 @@ export function OutletSettings({site,client,refresh}:{site:Outlet,client:Props['
         void run(async()=>{
           if(!fields.label.trim()||!fields.business_name.trim()) throw 'Isi nama outlet dan nama bisnis.'
           const {error}=await client.rpc('configure_outlet',{...fields,site:site.id})
-          if(error) throw 'Outlet belum tersimpan. Periksa nama, zona waktu dan koneksi.'
+          if(error) throw 'Data outlet belum tersimpan. Periksa nama, zona waktu, dan koneksi.'
           setBusiness(undefined)
-          setNotice('Outlet tersimpan. Acuan shift tetap sama.')
+          setNotice('Data outlet tersimpan. Acuan jam shift tidak berubah.')
           refresh()
         })
       }}>
-        <div className="intro"><h2 id="sheet-title">Edit outlet</h2>
+        <div className="intro"><h2 id="sheet-title">Ubah data outlet</h2>
           <button className="plain" type="button" aria-label="Tutup formulir" disabled={busy} onClick={close}><X/></button>
         </div>
         <OutletFields site={site}/>
@@ -158,13 +158,13 @@ export function ShiftHours({site,templates,members,session,reload,refreshing}:Se
       return <button type="button" key={id} disabled={refreshing} onClick={()=>{selectChoice(id);setNotice('')}}>
         <span className="kind-icon"><Icon size={18} aria-hidden/></span>
         <span><strong>{labels[id]}</strong>
-          {job&&own(id)?<small className="custom-hours">Khusus</small>:job&&slots?<small>Ikut outlet</small>:id==='split'&&!job&&<small>Captain</small>}
+          {job&&own(id)?<small className="custom-hours">Khusus</small>:job&&slots?<small>Ikuti jam outlet</small>:id==='split'&&!job&&<small>Captain</small>}
         </span>
         <span className="hour-value">{slots?slots.map((s,i)=><span key={i}>{ranges([s])}</span>):'Belum diatur'}</span>
         <Pencil size={15} aria-hidden/>
       </button>
     })}</div>
-    <p className="muted">{job?'Jam khusus hanya berlaku untuk jabatan ini.':'Acuan berlaku untuk jabatan yang belum memiliki jam khusus.'}</p>
+    <p className="muted">{job?'Jam khusus hanya berlaku untuk jabatan ini.':'Jabatan tanpa jam khusus mengikuti jam acuan outlet.'}</p>
     {choice&&<HourEditor site={site} client={session.client} job={job} choice={choice} title={name}
       current={slotsFor(templates,job,choice)} custom={!!job&&own(choice)}
       base={slotsFor(templates,'',choice)} close={()=>selectChoice(undefined)}
@@ -181,8 +181,8 @@ function HourEditor({site,client,job,choice,title,current,custom,base,close,save
   function save(slots:{start:string,end:string}[]|null) {
     void run(async()=>{
       const {error}=await client.rpc('set_shift_hours',{site:site.id,job,choice,slots})
-      if(error) throw error.code==='P0001'?error.message:'Belum tersimpan. Periksa akses dan koneksi.'
-      saved(slots?labels[choice]+' tersimpan. Jadwal terbit tetap berlaku.':base?'Kembali mengikuti jam outlet.':'Jam khusus dihapus. Acuan outlet belum diatur.')
+      if(error) throw error.code==='P0001'?error.message:'Perubahan belum tersimpan. Periksa hak akses dan koneksi.'
+      saved(slots?labels[choice]+' tersimpan. Jadwal yang sudah terbit tetap berlaku.':base?'Kembali mengikuti jam acuan outlet.':'Jam khusus dihapus. Acuan outlet belum diatur.')
     })
   }
   return <ScheduleDialog close={()=>{if(!busy)close()}}>
@@ -198,12 +198,12 @@ function HourEditor({site,client,job,choice,title,current,custom,base,close,save
         <button type="button" className="plain" aria-label="Tutup formulir" disabled={busy} onClick={close}><X/></button>
       </div>
       {job&&<p className="base-hours">Acuan outlet · {base?ranges(base):'Belum diatur'}</p>}
-      {choice==='split'&&<p className="muted">Dua sesi untuk Captain yang memiliki izin Split.</p>}
+      {choice==='split'&&<p className="muted">Dua sesi untuk Captain dengan izin Split.</p>}
       {Array.from({length:choice==='split'?2:1},(_,i)=><div className="slot times" key={i}>
         <TimeField label={'Mulai sesi '+(i+1)} name={'start'+i} value={current?.[i].start??''}/>
         <TimeField label={'Selesai sesi '+(i+1)} name={'end'+i} value={current?.[i].end??''} end/>
       </div>)}
-      <p className="muted">Ketik 0830 untuk 08.30. Jam selesai lebih awal berarti selesai esok hari.</p>
+      <p className="muted">Ketik 0830 untuk pukul 08.30. Jika jam selesai lebih awal dari jam mulai, sesi berakhir keesokan harinya.</p>
       {error&&<p role="alert">{error}</p>}
       <button className="primary" disabled={busy}>Simpan jam</button>
       {custom&&<button className="plain" type="button" disabled={busy} onClick={()=>{

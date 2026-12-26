@@ -21,11 +21,11 @@ test('draf tersembunyi sampai ACC, lalu karyawan bisa membuka pemindai dari bera
   try {
     await manager.goto('/')
     await login(manager,admin.phone)
-    const link=manager.getByRole('link',{name:/ACC jadwal/})
+    const link=manager.getByRole('link',{name:/Setujui jadwal/})
     await expect(link).toContainText('2 jadwal')
     await link.click()
     await expect(manager.getByLabel('Tanggal dalam pekan')).toHaveValue(day)
-    await manager.getByRole('button',{name:/Setujui pekan.*2/}).click()
+    await manager.getByRole('button',{name:/Setujui jadwal sepekan.*2/}).click()
     await manager.getByRole('button',{name:/Setujui dan terbitkan.*2/}).click()
     await expect(manager.getByRole('status')).toContainText('2 draf')
   } finally {await manager.close()}

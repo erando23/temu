@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { CalendarDays, House, UserRound } from 'lucide-react'
 import { employeeTabs, tabs, navigate } from './navigation'
+import {DeviceAlerts} from '../features/messages/DeviceAlerts'
 import { Page } from './routes'
 import type { Props } from '../features/account/account'
 import { useWeek } from '../features/schedule/Today'
@@ -64,6 +65,7 @@ export function Shell(props: ShellProps) {
   }, [active, teamPage, theme])
 
   return <div className="temu" data-theme={theme}>
+    <DeviceAlerts key={props.session.account.id} {...props.session}/>
     <header className="masthead">
       <div className="bar">
         <Brand />

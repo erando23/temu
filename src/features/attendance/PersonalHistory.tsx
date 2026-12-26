@@ -35,8 +35,10 @@ export function PersonalHistory({client,account,today,week}:Pick<Props,'client'|
       <span><strong>{totals.late}</strong>Terlambat</span>
       <span><strong>{totals.missing}</strong>Belum tercatat</span>
     </div>
+    {totals.absent>0&&<small className="history-review">Tidak absen · {totals.absent} hari</small>}
+    {totals.alfa>0&&<small className="history-review">Alfa · {totals.alfa} hari</small>}
     {totals.review>0&&<small className="history-review">{totals.review} hari perlu diperiksa</small>}
-    <small>Dalam hari · Terlambat termasuk hadir</small></>:
+    <small>Jumlah hari · Karyawan yang terlambat tetap dihitung hadir</small></>:
       <small>{totals===null||!revision?'Buka riwayat dan bukti masuk':'Memuat ringkasan…'}</small>}
   </a>
 }

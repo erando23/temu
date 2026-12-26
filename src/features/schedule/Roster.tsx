@@ -94,9 +94,9 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
         {d.reason&&<p className="muted">{d.reason}</p>}
       </div>)}
       {!readOnly&&<>
-        {(missing||reason||history.some(d=>d.status==='published'&&d.day<=localDay(new Date(),zone)&&d.sessions.length>0))&&<label>Alasan jika shift sudah mulai atau ada bukti
+        {(missing||reason||history.some(d=>d.status==='published'&&d.day<=localDay(new Date(),zone)&&d.sessions.length>0))&&<label>Alasan perubahan jika shift sudah dimulai atau sudah ada bukti kehadiran
           <input ref={reasonInput} maxLength={500} value={reason} onChange={e=>write(e.target.value)}/>
-          {missing&&!reason.trim()&&<span role="alert">Isi alasan, lalu pilih shift kembali.</span>}
+          {missing&&!reason.trim()&&<span role="alert">Isi alasan. Pilih kembali shift.</span>}
         </label>}
         <div className="shift-options" role="group" aria-label="Pilih shift">
           {options.map(id=>{
@@ -107,8 +107,8 @@ function ShiftPicker({team,target,picked,pending,apply,close,zone,children,readO
             </button>
           })}
         </div>
-        {options.some(id=>!slots(id))&&<p className="muted">Hubungi Admin bila jam shift belum diatur.</p>}
-        {person.captain&&<p className="muted">Captain bisa ACC jadwal sendiri sebelum shift dimulai dan sebelum ada bukti hadir.</p>}
+        {options.some(id=>!slots(id))&&<p className="muted">Hubungi Manager jika jam shift belum diatur.</p>}
+        {person.captain&&<p className="muted">Captain dapat menyetujui jadwal sendiri jika shift belum dimulai dan belum ada bukti kehadiran.</p>}
         {edit&&<button className="plain" onClick={()=>apply()}>Urungkan pilihan</button>}
       </>}
       {children}
@@ -165,14 +165,14 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
   const emptyLabel=review||readOnly?'Kosong':'+ Atur'
   return <section className="panel calendar board weekly" aria-label="Jadwal per orang">
     <div className="intro">
-      <h2>{staff.length} Karyawan</h2>
+      <h2>{staff.length} karyawan</h2>
       <button className="plain" aria-label="Muat ulang" onClick={reload} disabled={busy}><RefreshCw size={17}/></button>
       <select aria-label="Saring tim" value={filter} onChange={e=>setFilter(e.target.value)}>
         <option value="">Semua jabatan</option>
         {[...new Set(team.staff.map(p=>p.position))].map(p=><option key={p}>{p}</option>)}
       </select>
     </div>
-    {hidden>0&&<p role="status">{hidden} pilihan di luar filter ikut disimpan. <button className="plain" onClick={()=>setFilter('')}>Tampilkan semua</button></p>}
+    {hidden>0&&<p role="status">{hidden} pilihan yang tidak terlihat karena filter juga akan disimpan. <button className="plain" onClick={()=>setFilter('')}>Tampilkan semua</button></p>}
     {staff.length>0&&edits&&!readOnly&&!quickApply&&<p className="muted">Ketuk hari di bawah nama untuk memilih shift.</p>}
     <div className="week-key">
       {[...counts].map(([state,count])=><span key={state} data-status={state}>{state} {count}</span>)}
@@ -184,7 +184,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
             data-shift={id==='regular'?'Rimbun':id==='night'?'Senja':id}
             onClick={()=>setQuick(active===id?undefined:id)}>{labels[id]}</button>)}
         </div>
-        <small aria-live="polite">{active?'Ketuk + untuk '+labels[active]+'. Ketuk '+labels[active]+' lagi untuk selesai.':'Pilih shift untuk isi cepat atau ketuk tanggal.'}</small>
+        <small aria-live="polite">{active?'Ketuk + untuk menerapkan '+labels[active]+'. Ketuk lagi '+labels[active]+' untuk selesai.':'Pilih shift untuk mengisi jadwal dengan cepat atau ketuk tanggal.'}</small>
       </>}
       <div className="days">
         {dates.map((day,i)=><div key={day} aria-current={day===today?'date':undefined}>
@@ -192,7 +192,7 @@ export function Board({team,first,zone,heads,edit,busy,edits,reload,review,readO
         </div>)}
       </div>
     </div>
-    {!team.staff.length&&<p>Belum ada anggota tim pada pekan ini.</p>}
+    {!team.staff.length&&<p>Belum ada anggota tim pekan ini.</p>}
     {groups.map(({label,rows})=><section className="job-group" key={label}>
       <h3>{label} <span>{rows.length}</span></h3>
       {rows.map(({p,cells})=><div className="member" key={p.id}>
@@ -275,7 +275,7 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
     void run(async()=>{
       const {error}=await client.rpc(name,{site:site.id,...args})
       if (error) throw error.code==='P0001'?error.message:error.code==='42501'?
-        'Periksa kembali hak akses. Revisi harus disetujui pengelola lain.':'Periksa data dan koneksi lalu coba lagi.'
+        'Periksa hak akses. Pengelola lain harus menyetujui revisi.':'Periksa data dan koneksi. Coba lagi.'
       setRefreshing(true)
       setNotice(message)
       requestAnimationFrame(()=>document.getElementById('jadwal-actions')?.scrollIntoView({block:'start'}))
@@ -287,13 +287,13 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       reload()
     })
   }
-  if (!team) return failed?<button className="plain" onClick={reload}>Jadwal tidak termuat · Coba lagi</button>:<p>Memuat tim…</p>
+  if (!team) return failed?<button className="plain" onClick={reload}>Gagal memuat jadwal · Coba lagi</button>:<p>Memuat tim…</p>
   const heads=new Map(team.days.map(d=>[keyOf(d),d]))
   const latest=picked&&heads.get(keyOf(picked))
   const revision=revisionOf(team)
-  if (team.production&&!admin) return <p>Jadwal DAPUR Produksi dikelola Admin.</p>
+  if (team.production&&!admin) return <p>Manager mengelola jadwal DAPUR Produksi.</p>
   if(settings){
-    if(!team.rights?.hours) return <p className="panel">Hanya pengelola yang diizinkan Owner dapat mengubah outlet dan jam shift di sini.</p>
+    if(!team.rights?.hours) return <p className="panel">Hanya pengelola yang mendapat izin Owner yang dapat mengubah outlet dan jam shift di sini.</p>
     return <>
       <section className="panel account"><OutletSettings site={site} client={client} refresh={refresh}/></section>
       {team.production?<p className="panel">DAPUR Produksi · Full 08.30–15.30 atau Libur.</p>:
@@ -328,9 +328,9 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       copyRequest.current=request
       const {data,error}=await client.rpc('team_schedule',{site:site.id,first_day:offset(first,-7)}).abortSignal(request.signal)
       if(request.signal.aborted) return
-      if(error||!data) throw 'Pekan sebelumnya tidak dapat dimuat. Periksa akses dan koneksi.'
+      if(error||!data) throw 'Gagal memuat jadwal pekan sebelumnya. Periksa hak akses dan koneksi.'
       const entries=copyWeek(team,data.days,first,String(form.get('scope')),Number(form.get('shift')),localDay(new Date(),site.time_zone))
-      if(!entries.length) throw 'Tidak ada jadwal terbit yang cocok untuk sel kosong mendatang.'
+      if(!entries.length) throw 'Tidak ada jadwal terbit yang cocok untuk kolom kosong pada tanggal mendatang.'
       dirty.current=revision
       setEdits(Object.fromEntries(entries.map(e=>[keyOf(e),e])))
       setNotice(entries.length+' pilihan belum disimpan. Periksa jam dan hari libur sebelum menyimpan.')
@@ -338,13 +338,13 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
   }
 
   return <>
-    {!canPlan?<p className="panel">Jadwal hanya bisa dilihat. Hubungi Owner untuk izin menyusun jadwal.</p>:
-      !canPublish&&<p className="panel">Anda dapat menyiapkan draf. Penerbitan dan persetujuan memerlukan izin Owner.</p>}
+    {!canPlan?<p className="panel">Anda hanya dapat melihat jadwal. Minta izin Owner untuk menyusunnya.</p>:
+      !canPublish&&<p className="panel">Anda dapat membuat draf. Anda perlu izin Owner untuk menerbitkan atau menyetujui jadwal.</p>}
     <div className="actions" id="jadwal-actions">
       {admin&&canPublish&&!pending&&<a className="plain acc-link" href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>
-        ACC jadwal{team.days.some(d=>d.status==='draft')?' · '+team.days.filter(d=>d.status==='draft').length+' draf':''}
+        Setujui jadwal{team.days.some(d=>d.status==='draft')?' · '+team.days.filter(d=>d.status==='draft').length+' draf':''}
       </a>}
-      {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>ACC &amp; Terbitkan pekan · {ready.length} draf</button>}
+      {canPublish&&!pending&&!!ready.length&&<button className="primary" disabled={busy} onClick={()=>decide(ready)}>Setujui dan terbitkan jadwal sepekan · {ready.length} draf</button>}
     </div>
     <ShareWeek client={client} team={team} site={site} first={first} disabled={pending||busy} refresh={reload}/>
     {requests.length>0&&<details className="panel week-details"><summary>Menunggu jadwal · {requests.length}</summary>
@@ -366,8 +366,8 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
         picked={latest} pending={edits} close={()=>setPicked(undefined)} apply={entry=>apply(picked,entry)}>
         {canPublish&&latest?.status==='draft'&&<div className="actions">
           {ready.includes(latest)&&<button className="plain" disabled={busy||pending}
-            onClick={()=>{setPicked(undefined);decide([latest])}}>{latest.person===account.id?'ACC jadwal sendiri':'Terbitkan shift'}</button>}
-          {latest.person===account.id&&!ready.includes(latest)&&<p>Jadwal pribadi harus disetujui pengelola lain.</p>}
+            onClick={()=>{setPicked(undefined);decide([latest])}}>{latest.person===account.id?'Setujui jadwal sendiri':'Terbitkan shift'}</button>}
+          {latest.person===account.id&&!ready.includes(latest)&&<p>Pengelola lain harus menyetujui jadwal pribadi Anda.</p>}
           {latest.review&&admin&&latest.person!==account.id&&<a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Tinjau pengajuan</a>}
           {((admin&&!latest.review)||latest.author===account.id)&&<button className="plain" disabled={busy||pending}
             onClick={()=>{setPicked(undefined);decide([latest],false)}}>Batalkan draf</button>}
@@ -380,9 +380,9 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
       </button>
     </div>}
     {copyWeekEnabled&&canPlan&&last>localDay(new Date(),site.time_zone)&&<details className="panel week-details">
-      <summary>Salin dan rotasi pekan sebelumnya</summary>
+      <summary>Salin dan geser jadwal pekan sebelumnya</summary>
       <form className="account" onSubmit={e=>{e.preventDefault();prepareCopy(new FormData(e.currentTarget))}}>
-        <p className="muted">Gunakan shift terbit dan libur dari {display(offset(first,-7))}–{display(offset(first,-1))} dengan jam terbaru. Hanya sel kosong mulai besok yang diisi. Cuti dan shift yang tidak tersedia dilewati.</p>
+        <p className="muted">Gunakan shift dan hari libur yang sudah terbit pada {display(offset(first,-7))}–{display(offset(first,-1))} dengan jam terbaru. Temu hanya mengisi sel kosong mulai besok. Temu melewati cuti dan shift yang tidak tersedia.</p>
         <label>Tujuan salinan<select name="scope">
           <option value="">Semua karyawan outlet ini</option>
           <optgroup label="Jabatan">{[...new Set(team.staff.map(p=>p.position))].map(job=>
@@ -393,11 +393,11 @@ function Week({site,first,session,refresh,dirty,discardChanges,settings}:{
           {weekdays.map((day,i)=><option key={day} value={i}>{i?'Geser '+i+' hari · Senin → '+day:'Hari yang sama'}</option>)}
         </select></label>
         <button className="plain" disabled={busy||pending}>Siapkan salinan</button>
-        {pending&&<small>Simpan atau urungkan pilihan sebelum menyalin lagi.</small>}
+        {pending&&<small>Simpan atau batalkan pilihan sebelum menyalin lagi.</small>}
       </form>
     </details>}
-    {account.role==='owner'&&<a href={'/profil/tim/akses?outlet='+site.id}>Hak akses &amp; izin Split · {site.name}</a>}
-    {admin&&team.rights?.attendance&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR · {site.name}</a>}
+    {['admin','owner'].includes(account.role)&&<a href={'/profil/tim/akses?outlet='+site.id}>Hak akses dan izin Split · {site.name}</a>}
+    {admin&&team.rights?.attendance&&<a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi dan QR · {site.name}</a>}
   </>
 }
 
@@ -447,8 +447,8 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
   }
   const captain=account.role==='captain'
   return <div className={settings?'account roster hours-settings':'account roster captain-week'}>
-    <div className="intro"><h1>{settings?'Outlet & jam shift':'Jadwal tim'}</h1>
-      {settings&&account.role==='owner'&&<AddOutlet client={client} created={id=>{
+    <div className="intro"><h1>{settings?'Outlet dan jam shift':'Jadwal tim'}</h1>
+      {settings&&['admin','owner'].includes(account.role)&&<AddOutlet client={client} created={id=>{
         setSite(id)
         select(undefined)
         refresh()
@@ -458,7 +458,7 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
         <a href={site?"/jadwal/jam?outlet="+site.id:"/jadwal/jam"}>Jam shift</a>
       </div>}
     </div>
-    {failed?<button className="plain" onClick={refresh}>Outlet belum termuat · Coba lagi</button>:site&&<>
+    {failed?<button className="plain" onClick={refresh}>Gagal memuat outlet · Coba lagi</button>:site&&<>
       <section className="panel account week-controls">
         <div className="slot">
           {(!captain||sites.length>1)&&<label>Outlet<select value={site.id} onChange={e=>{if(discardChanges()){setSite(e.target.value);select(undefined)}}}>
@@ -469,7 +469,7 @@ export function Roster(session:Props & {settings?:boolean,initialSite?:string|nu
       </section>
       <Week refresh={refresh} settings={settings} dirty={dirty} discardChanges={discardChanges} key={site.id+first+(settings?site.name:"")} site={site} session={session} first={first}/>
       {settings&&<nav className="actions" aria-label="Jadwal outlet">
-        <a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi &amp; QR</a>
+        <a href={'/profil/aturan-absensi?outlet='+site.id}>Aturan absensi dan QR</a>
         <a href={'/jadwal/tim?outlet='+site.id}>Jadwal tim</a>
         <a href={'/jadwal/persetujuan?outlet='+site.id+'&tanggal='+first}>Persetujuan jadwal</a>
       </nav>}

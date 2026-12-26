@@ -58,7 +58,11 @@ update auth.sessions set created_at=clock_timestamp() where user_id=pg_temp.uid(
 select is(pg_temp.send(qr)->>'error','fresh_qr','Setelah login ulang perlu QR baru') from codes;
 update codes set qr=(select issue_qr(screen)->>'qr' from rotated);
 set local role authenticated;
+select ok(exists(select from jsonb_array_elements(inbox()->'items') m where m->>'kind'='missing'),'Belum absen pada sesi aktif');
+select ok(exists(select from jsonb_array_elements(inbox()->'items') m where m->>'kind'='split'),'Pengingat Split sesi kedua terpisah');
 create temp table first_proof as select pg_temp.send(qr) proof from codes;
+select ok(not exists(select from jsonb_array_elements(inbox()->'items') m where m->>'kind'='missing'),'Pengingat berhenti setelah QR');
+select ok(exists(select from jsonb_array_elements(inbox()->'items') m where m->>'kind'='split'),'Sesi berikutnya tetap diingatkan');
 select is(proof->>'status','recorded','Bukti QR masuk tercatat') from first_proof;
 select is((select o->>'state' from jsonb_array_elements(my_schedule(current_date)->'outcomes') o
   where o->>'sessionId'=proof->>'sessionId'),'verified','QR sah langsung memverifikasi kehadiran') from first_proof;

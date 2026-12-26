@@ -157,3 +157,14 @@
   .profile-section > summary { gap:.55rem; font-size:.92rem }
   .profile-identity { padding:1rem }
 }
+
+.profile-links,.contact-info { display:grid; gap:.75rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr)) }
+.contact-info > div { padding:.85rem; border-radius:13px; background:var(--canvas); font-size:.92rem }
+.contact-info small { display:block; font-weight:650; color:var(--muted); margin-bottom:.25rem }
+.my-profile .profile-identity { padding-block:1.45rem }
+.my-profile .profile-identity strong { font-size:1.25rem }
+.my-profile .profile-section[open] { border-color:var(--control-border) }
+.my-profile .profile-section[open] summary svg:first-child { background:var(--lime); color:var(--deep) }
+@media(min-width:60.01rem) {
+  .workspace .my-profile { width:min(100%,48rem); gap:1rem }
+}

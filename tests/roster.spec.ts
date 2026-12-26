@@ -28,14 +28,14 @@ test('karyawan meminta kepastian pada Captain dan tidak dapat membuka jadwal tim
 
 test.describe('pengelola',()=>{
   test.use({saved:false})
-  test('Admin mengatur jam jabatan dalam format 24 jam dan meninjau antrean',async({page,accounts})=>{
+  test('Manager mengatur jam jabatan dalam format 24 jam dan meninjau antrean',async({page,accounts})=>{
     await page.setViewportSize({width:360,height:780})
     await page.goto('/')
     await login(page,accounts.admin.phone)
     await page.getByText('Kelola outlet',{exact:true}).click()
-    await page.getByRole('link',{name:'Outlet & jam shift',exact:true}).click({timeout:9000})
+    await page.getByRole('link',{name:'Outlet dan jam shift',exact:true}).click({timeout:9000})
     await page.getByRole('combobox',{name:'Jabatan',exact:true}).selectOption({label:'Kasir'})
-    await expect(page.getByRole('button',{name:'Tambah outlet'})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:'Tambah outlet'})).toBeVisible()
     await expect(page.getByRole('button',{name:/Split/})).toHaveCount(0)
     await page.getByRole('button',{name:/Malam/}).click()
     await page.getByLabel('Mulai sesi 1').fill('16.30')
@@ -55,7 +55,7 @@ test.describe('pengelola',()=>{
     await login(page,owner.phone)
     const outlet=page.getByRole('combobox',{name:'Outlet',exact:true})
     await outlet.selectOption({label:'Mawar'})
-    await page.getByRole('button',{name:'Edit outlet'}).click()
+    await page.getByRole('button',{name:'Ubah data outlet'}).click()
     const sheet=page.getByRole('dialog')
     await expect(sheet.getByLabel('Nama outlet')).toHaveValue('Mawar')
     await expect(sheet.getByLabel('Nama bisnis')).toBeHidden()
@@ -73,13 +73,13 @@ test.describe('pengelola',()=>{
     await expect(page.getByRole('button',{name:/Pagi/})).toHaveCount(0)
     await expect(page.getByRole('button',{name:/Full/})).toBeVisible()
     await job.selectOption({label:'Staff Kitchen'})
-    await expect(page.getByRole('button',{name:/Pagi.*Ikut outlet.*08.30–15.30/})).toBeVisible()
+    await expect(page.getByRole('button',{name:/Pagi.*Ikuti jam outlet.*08.30–15.30/})).toBeVisible()
     await page.getByRole('button',{name:/Pagi/}).click()
     await sheet.getByLabel('Mulai sesi 1').fill('0900')
     await sheet.getByRole('button',{name:'Simpan jam'}).click()
     await page.getByRole('button',{name:/Pagi.*Khusus.*09.00/}).click()
     await sheet.getByRole('button',{name:'Ikuti jam outlet'}).click()
-    await expect(page.getByRole('button',{name:/Pagi.*Ikut outlet.*08.30–15.30/})).toBeVisible()
+    await expect(page.getByRole('button',{name:/Pagi.*Ikuti jam outlet.*08.30–15.30/})).toBeVisible()
     await outlet.selectOption({label:'Melati'})
     await expect(page.getByText(/07.00–21.00 · WIB/)).toBeVisible()
     await expect(page.getByRole('button',{name:/Pagi.*Belum diatur/})).toBeVisible()
@@ -132,14 +132,14 @@ test.describe('pengelola',()=>{
     await expect(page.getByText('Menunggu pemeriksa lain.')).toBeVisible()
     await expect(page.getByRole('button',{name:/Setujui dan terbitkan/})).toHaveCount(0)
   })
-  test('Admin menyetujui draf beberapa karyawan dari satu pekan lewat HP',async({page,accounts:{admin,captain,worker,other}})=>{
+  test('Manager menyetujui draf beberapa karyawan dari satu pekan lewat HP',async({page,accounts:{admin,captain,worker,other}})=>{
     const site=(await admin.db.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
     const first_day='2032-08-02'
     const entries=[worker,other,captain,worker,worker].map(({id:person},i)=>({
       person,day:i===3?'2032-08-09':i===4?'2032-08-04':first_day,kind:'off',sessions:[]
     }))
     expect((await captain.db.rpc('save_schedule',{site,entries})).error).toBeNull()
-    expect((await admin.db.rpc('save_schedule',{site,entries:[other,captain,admin].map(p=>({person:p.id,day:'2032-08-03',kind:'off',sessions:[]}))})).error).toBeNull()
+    expect((await admin.db.rpc('save_schedule',{site,entries:[other,captain].map(p=>({person:p.id,day:'2032-08-03',kind:'off',sessions:[]}))})).error).toBeNull()
     await page.setViewportSize({width:320,height:720})
     await page.goto('/jadwal/persetujuan')
     await login(page,admin.phone)
@@ -148,10 +148,9 @@ test.describe('pengelola',()=>{
     await expect(board.getByRole('button',{name:/Lina/})).toHaveCount(7)
     await expect(board.getByRole('button',{name:/Rudi 3 Agu.*Siap/})).toBeVisible()
     await expect(board.getByRole('button',{name:/Ayu 3 Agu.*Siap/})).toBeVisible()
-    await board.getByRole('button',{name:/Sari 3 Agu.*Terbatas/}).click()
-    await expect(page.getByText('Jadwal pribadi harus disetujui pengelola lain.')).toBeVisible()
-    await page.getByRole('button',{name:'Tutup',exact:true}).click()
-    const bulk=page.getByRole('button',{name:/Setujui pekan.*6/})
+    await expect(board.getByRole('button',{name:/Sari/})).toHaveCount(0)
+    expect((await admin.db.rpc('save_schedule',{site,entries:[{person:admin.id,day:first_day,kind:'off',sessions:[]}]})).error).toBeTruthy()
+    const bulk=page.getByRole('button',{name:/Setujui jadwal sepekan.*6/})
     await bulk.click()
     const dialog=page.getByRole('dialog')
     await expect(dialog.getByRole('checkbox')).toHaveCount(6)
@@ -162,7 +161,7 @@ test.describe('pengelola',()=>{
     await expect(page.getByRole('status')).toContainText('5 draf')
     await expect(board.getByRole('button',{name:/Terbit/})).toHaveCount(5)
     const {data}=await admin.db.rpc('team_schedule',{site,first_day})
-    expect(data.days.filter((d:{status:string})=>d.status==='draft')).toHaveLength(2)
+    expect(data.days.filter((d:{status:string})=>d.status==='draft')).toHaveLength(1)
     await expect(board.getByRole('button',{name:/Lina 4 Agu.*Siap/})).toBeVisible()
     const next=await admin.db.rpc('team_schedule',{site,first_day:'2032-08-09'})
     expect(next.data.days[0].status).toBe('draft')
@@ -175,7 +174,7 @@ test.describe('pengelola',()=>{
     await page.goto('/jadwal/persetujuan')
     await login(page,admin.phone)
     await page.getByLabel('Tanggal dalam pekan').fill(first_day)
-    await page.getByRole('button',{name:/Setujui pekan.*2/}).click()
+    await page.getByRole('button',{name:/Setujui jadwal sepekan.*2/}).click()
     const read=async()=> (await admin.db.rpc('team_schedule',{site,first_day})).data.days
     const old=(await read()).find((d:{person:string})=>d.person===worker.id)
     const newer={...entries[0],expected:old.id,reason:'Diperbarui Captain'}
@@ -220,7 +219,7 @@ test.describe('pengelola',()=>{
     await page.getByRole('button',{name:'Simpan draf'}).click()
     await expect(night).toHaveAccessibleName(/Draf/)
     await expect(rudi).toHaveAccessibleName(/Draf/)
-    await page.getByRole('button',{name:/Terbitkan pekan/}).click()
+    await page.getByRole('button',{name:/Setujui dan terbitkan jadwal sepekan/}).click()
     await expect(night).toHaveAccessibleName(/Terbit/)
     await expect(rudi).toHaveAccessibleName(/Terbit/)
     const {data}=await accounts.worker.db.rpc('my_schedule',{first_day:'2031-03-03'})
@@ -271,7 +270,7 @@ test.describe('pengelola',()=>{
     await page.getByRole('button',{name:/Simpan draf/}).click()
     await expect(board.getByRole('button',{name:/Lina.*Perlu persetujuan/})).toHaveCount(1)
     await expect(board.getByRole('button',{name:/Lina 7 Okt.*Atur/})).toBeVisible()
-    await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/Setujui dan terbitkan jadwal sepekan/})).toHaveCount(0)
     expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
   })
   test('galat draf terlihat di HP',async ({page,accounts})=>{
@@ -307,7 +306,7 @@ test.describe('pengelola',()=>{
     await page.getByRole('button',{name:'Simpan draf'}).click()
     await expect(page.getByRole('status')).toContainText('tersimpan')
     await expect(page.getByRole('button',{name:/Ayu.*Split.*Perlu persetujuan/})).toBeVisible()
-    await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toBeEnabled()
+    await expect(page.getByRole('button',{name:/Setujui dan terbitkan jadwal sepekan/})).toBeEnabled()
     const first_day=await page.getByLabel('Tanggal dalam pekan').inputValue()
     const {admin}=accounts
     const site=(await admin.db.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
@@ -321,8 +320,8 @@ test.describe('pengelola',()=>{
     await expect(page.getByRole('button',{name:/Salin ke pekan/})).toHaveCount(0)
     await page.getByRole('button',{name:'Pekan berikutnya'}).click()
     await expect(page.getByRole('button',{name:/Ayu.*Atur/})).toHaveCount(7)
-    await expect(page.getByRole('button',{name:/Terbitkan pekan/})).toHaveCount(0)
-    await expect(page.getByText(/Salin dan rotasi/)).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/Setujui dan terbitkan jadwal sepekan/})).toHaveCount(0)
+    await expect(page.getByText(/Salin dan geser/)).toHaveCount(0)
     const shifts=page.getByRole('region',{name:'Jadwal per orang'}).getByRole('button',{name:/Ayu/})
     await shifts.nth(1).click()
     await page.getByRole('button',{name:/Split.*16.30/}).click()
@@ -331,9 +330,9 @@ test.describe('pengelola',()=>{
     await page.getByRole('button',{name:'Simpan draf'}).click()
     await expect(shifts.nth(1)).toHaveAccessibleName(/Split.*Perlu persetujuan/)
     await shifts.nth(1).click()
-    await page.getByRole('button',{name:'ACC jadwal sendiri'}).click()
+    await page.getByRole('button',{name:'Setujui jadwal sendiri'}).click()
     await expect(shifts.nth(1)).toHaveAccessibleName(/Split.*Terbit/)
-    await expect(page.getByRole('button',{name:'Share Jadwal'})).toBeDisabled()
+    await expect(page.getByRole('button',{name:'Bagikan jadwal'})).toBeDisabled()
     expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
     await expect(page.getByLabel(/Menit sebelum/)).toHaveCount(0)
   })
@@ -376,7 +375,7 @@ test('tema otomatis mengikuti sesi terbit ketika memilih tanggal lain dan formul
 
 test.describe('dua pengelola',()=>{
   test.use({saved:false})
-  test('Admin tidak dapat menyetujui revisi Captain',async ({page,accounts:{captain,admin}})=>{
+  test('Manager tidak dapat menyetujui revisi Captain',async ({page,accounts:{captain,admin}})=>{
     const site=(await captain.db.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
     const day='2025-04-07'
     const entries=[{person:captain.id,day,kind:'off',sessions:[],reason:'Perubahan hari libur'}]
@@ -390,7 +389,7 @@ test.describe('dua pengelola',()=>{
     await expect(page.getByLabel('Tanggal dalam pekan')).toHaveValue(day)
     await page.getByRole('button',{name:/Ayu 7 Apr.*Terbatas/}).click()
     await expect(page.getByText('Khusus Owner')).toBeVisible()
-    await expect(page.getByRole('button',{name:/Setujui pekan/})).toHaveCount(0)
+    await expect(page.getByRole('button',{name:/Setujui jadwal sepekan/})).toHaveCount(0)
     await expect(page.getByRole('button',{name:'Setujui dan terbitkan'})).toHaveCount(0)
   })
   test('muat ulang mengambil jam draf terbaru saat pengelola lain memperbarui jadwal',async ({page,accounts})=>{

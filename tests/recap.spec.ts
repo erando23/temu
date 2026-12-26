@@ -62,5 +62,5 @@ test('Owner memeriksa usulan Captain dan total hari hadir berubah setelah disahk
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(recap.getByRole('button',{name:/Lina 13 Mei.*Terlambat.*08.05/})).toBeVisible()
   await page.getByRole('button',{name:'Bulanan'}).click()
-  await expect(recap.getByRole('button',{name:/Rincian Lina.*Hadir 1, Telat 1, Belum 0, Periksa 0/})).toBeVisible()
+  await expect(recap.getByRole('button',{name:/Rincian Lina.*Hadir 1, Terlambat 1, Belum absen 0, Periksa 0/})).toBeVisible()
 })

@@ -1,3 +1,4 @@
+import {displayText} from '../../app/displayText'
 import { useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -22,7 +23,7 @@ export function useAction() {
     setError('')
     setBusy(true)
     try { await action() }
-    catch (e) { setError(typeof e==='string' ? e : 'Belum berhasil. Periksa isian, koneksi, dan hak akses lalu coba lagi.') }
+    catch (e) { setError(typeof e==='string' ? displayText(e) : 'Belum berhasil. Periksa isian, koneksi, dan hak akses. Coba lagi.') }
     finally { setBusy(false) }
   }
   return {error,busy,run}

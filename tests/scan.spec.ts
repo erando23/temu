@@ -115,7 +115,7 @@ test('izin lokasi ditolak menghentikan pemindai',async ({page,context})=>{
 
 test.describe('masuk baru',()=>{
   test.use({saved:false})
-  test('Admin mengatur outlet dan layar tanpa akses tim berhenti ketika luring',async ({page,context,accounts})=>{
+  test('Manager mengatur outlet dan layar tanpa akses tim berhenti ketika luring',async ({page,context,accounts})=>{
     await page.goto('/')
     await login(page,accounts.admin.phone)
     await page.getByText('Kelola outlet',{exact:true}).click()
@@ -199,7 +199,7 @@ test('respons terputus sesudah penyimpanan, bukti pertama terlihat lagi tanpa pi
   await startScan(page)
   await frame(page,png)
   await expect(page.getByText(/Gagal memuat jadwal/)).toBeVisible({timeout:15000})
-  await expect.soft(page.getByText('Bantuan Captain')).toBeVisible({timeout:1000})
+  await expect.soft(page.getByText('Bantuan dari Captain')).toBeVisible({timeout:1000})
   // A slower GPS fix must not require a second camera scan.
   await peer.evaluate(()=>{
     const locate=navigator.geolocation.getCurrentPosition.bind(navigator.geolocation)
@@ -231,6 +231,7 @@ test('respons terputus sesudah penyimpanan, bukti pertama terlihat lagi tanpa pi
   expect(data.receipts).toHaveLength(1)
   await page.getByRole('link',{name:'Lihat bukti'}).click()
   await expect(page.getByText(/Terverifikasi ·/)).toBeVisible({timeout:12000})
+  await expect(page.locator('.proof')).toContainText('Terlambat')
   expect(new URL(page.url()).searchParams.get('tanggal')).toBe(day)
   expect(first).toBeTruthy()
   expect(data.receipts[0].id).toBe(first)
@@ -272,18 +273,18 @@ test('lompatan posisi memerlukan selfie privat untuk pemeriksaan Owner',async({p
   await startScan(page)
   await frame(page,png)
   await expect(page.getByRole('alert')).toContainText(/luar radius/i)
-  await expect(page.getByText('Bantuan Admin')).toBeVisible()
+  await expect(page.getByText('Bantuan dari Manager')).toBeVisible()
   await page.context().setGeolocation(location)
   await page.getByRole('button',{name:'Coba lagi'}).click()
   await frame(page,png)
   await page.getByRole('button',{name:'Buka kamera depan'}).click({timeout:8000})
-  await page.getByRole('button',{name:'Ambil selfie'}).click()
+  await page.getByRole('button',{name:'Ambil swafoto'}).click()
   await page.getByRole('button',{name:'Pindai QR baru'}).click()
   await frame(page,await picture(page,credential))
   await expect(page.getByText(/Absen masuk tercatat/)).toBeVisible()
   const slot=slots.get(captain.id)
   expect((await captain.db.rpc('view_selfie',{slot})).error?.code).toBe('42501')
-  expect((await admin.db.rpc('view_selfie',{slot})).error?.code).toBe('42501')
+  expect((await admin.db.rpc('view_selfie',{slot})).data).toMatch(/^\/9j\//)
   const board=await owner.db.functions.invoke('team-status',{body:{site,day}})
   expect(JSON.stringify(board.data)).not.toContain('/9j/')
   expect(board.data.rows.find((r:{id:string})=>r.id===slot)).toMatchObject({state:'review',hasSelfie:true})

@@ -88,7 +88,7 @@ export async function makePng(table:WeekTable){
   }
   if(table.legend.size){
     text('Jam shift',34,y+53,35,green)
-    text('Waktu lokal outlet',881,y+53,27,muted,true,328,600)
+    text('Waktu setempat di outlet',881,y+53,27,muted,true,328,600)
     y+=90
     for(const {code,times} of table.legend.values()){
       chip(code,34,y+35,174)

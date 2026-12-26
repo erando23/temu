@@ -31,6 +31,8 @@ it('status mengikuti jam sah dan toleransi setiap sesi Split, termasuk absen man
     verifiedAt:'2026-12-15T08:05:00+07:00',lateAfter:'2026-12-15T08:05:00+07:00',
     risk:null,observedAt:null,hasSelfie:false}
   expect(attendanceStatus(row)).toBe('verified')
+  expect(attendanceStatus({...row,forgotNumber:2})).toBe('verified')
+  expect(attendanceStatus({...row,forgotNumber:3})).toBe('late')
   expect(attendanceStatus({...row,verifiedAt:'2026-12-15T08:05:01+07:00'})).toBe('late')
   expect(attendanceStatus({...row,...split[1],verifiedAt:null,state:'pending'})).toBe('pending')
   expect(attendanceStatus({...row,...split[1],verifiedAt:null,state:'missing'})).toBe('missing')

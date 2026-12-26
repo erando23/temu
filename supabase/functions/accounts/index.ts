@@ -23,7 +23,7 @@ Deno.serve(async request => {
     const result = await fetch(url + '/rest/v1/rpc/my_account', {method: 'POST', headers, body: '{}'})
     const account = result.ok && (await result.json())[0]
     if (!account || account.id !== user.id || !['owner','admin'].includes(account.role)) {
-      return respond(403, 'Kamu tidak dapat membuat akun.')
+      return respond(403, 'Anda tidak dapat membuat akun.')
     }
     const body = await request.json().catch(() => null)
     if (!body || !['phone','password','name','position','role','outlet_id','starts_on'].every(
@@ -33,8 +33,8 @@ Deno.serve(async request => {
     const { phone, password, name, position, role, outlet_id, starts_on } = body
     const email = loginEmail(phone)
     if (!email || password.length < 8 || password.length > 72 || name.length > 80 || position.length > 80 ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(starts_on)) return respond(400, 'Periksa nomor HP, sandi dan data karyawan.')
-    if (!['employee','captain'].includes(role) && !(role === 'admin' && account.role === 'owner')) {
+        !/^\d{4}-\d{2}-\d{2}$/.test(starts_on)) return respond(400, 'Periksa nomor HP, kata sandi, dan data karyawan.')
+    if (!['employee','captain','purchasing'].includes(role) && !(role === 'admin' && account.role === 'owner')) {
       return respond(403, 'Peran ini memerlukan izin lain.')
     }
     const secret = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -49,6 +49,6 @@ Deno.serve(async request => {
     await created.body?.cancel()
     return created.ok ? respond(201, 'Akun dibuat.') : respond(409, 'Periksa nomor HP, outlet, atau tanggal mulai.')
   } catch {
-    return respond(503, 'Layanan akun sedang tidak tersedia.')
+    return respond(503, 'Layanan akun tidak tersedia saat ini.')
   }
 })

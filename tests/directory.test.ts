@@ -44,7 +44,9 @@ test('tautan direktori sesuai peran', () => {
 })
 
 test('tautan langsung dibatasi untuk pemilik izin', () => {
-  expect(render('admin','/profil/tim/akses')).toContain('Akses dibatasi')
+  expect(render('admin','/profil/tim/akses')).toContain('Hak akses')
+  expect(render('purchasing','/profil/tim',true)).toContain('Akses dibatasi')
+  expect(render('purchasing','/profil/tim/akses')).toContain('Akses dibatasi')
   expect(render('owner','/profil/tim/akses')).toContain('Hak akses')
   expect(render('captain','/profil/tim/baru')).toContain('Akses dibatasi')
 })

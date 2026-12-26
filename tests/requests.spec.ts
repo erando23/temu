@@ -1,0 +1,45 @@
+import { test,expect,login } from './fixtures/accounts'
+test.use({suite:'requests',saved:false,viewport:{width:360,height:740}})
+
+test('Captain mencatat izin, Manager menolak, lalu menyetujui revisi sampai jadwal pribadi',async({accounts:{worker,captain,admin},page})=>{
+  await page.setViewportSize({width:320,height:568})
+  const site=(await admin.db.rpc('my_account').single<{outlet_id:string}>()).data!.outlet_id
+  const first_day='2032-08-02'
+  const sessions=[{start:'08:00',end:'16:00',theme:'Rimbun'}]
+  expect((await admin.db.rpc('set_shift_hours',{site,job:'',choice:'regular',slots:sessions})).error).toBeNull()
+  expect((await captain.db.rpc('save_schedule',{site,entries:[{person:worker.id,day:first_day,kind:'regular',sessions}]})).error).toBeNull()
+  const {data}=await admin.db.rpc('team_schedule',{site,first_day})
+  expect((await admin.db.rpc('publish_schedule',{site,first_day,drafts:[data.days[0].id]})).error).toBeNull()
+  await page.goto('/jadwal/izin')
+  await login(page,captain.phone)
+  await page.getByRole('combobox',{name:'Karyawan'}).selectOption(worker.id)
+  await page.getByLabel('Tanggal mulai').fill(first_day)
+  await page.getByLabel('Keterangan').fill('Keperluan keluarga')
+  await page.getByRole('button',{name:'Ajukan'}).click()
+  await expect(page.getByText('Menunggu',{exact:true})).toBeVisible()
+  async function switchTo(user:typeof admin){
+    await page.evaluate(s=>localStorage.setItem('temu.session',s),JSON.stringify((await user.db.auth.getSession()).data.session))
+    await page.reload()
+  }
+  await switchTo(admin)
+  await page.getByLabel('Catatan keputusan').fill('Lengkapi alasan')
+  await page.getByRole('button',{name:'Tolak'}).click()
+  await expect(page.getByText('Ditolak',{exact:true})).toBeVisible()
+  await switchTo(captain)
+  await expect(page.getByText(/Lengkapi alasan/)).toBeVisible()
+  await page.getByRole('button',{name:'Revisi',exact:true}).click()
+  await expect(page.getByLabel('Keterangan')).toHaveValue('Keperluan keluarga')
+  await page.getByLabel('Keterangan').fill('Mengantar keluarga ke rumah sakit')
+  await page.getByRole('button',{name:'Ajukan'}).click()
+  await expect(page.getByText('Menunggu',{exact:true})).toBeVisible()
+  await expect(page.getByRole('button',{name:'Revisi',exact:true})).toHaveCount(0)
+  await switchTo(admin)
+  await page.getByLabel('Catatan keputusan').fill('Sudah dikonfirmasi')
+  await page.getByRole('button',{name:'Setujui'}).click()
+  await expect(page.getByText('Disetujui',{exact:true})).toBeVisible()
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(320)
+  await page.setViewportSize({width:360,height:740})
+  expect(await page.evaluate(()=>document.body.scrollWidth)).toBe(360)
+  const week=await worker.db.rpc('my_schedule',{first_day})
+  expect(week.data.outcomes[0]).toMatchObject({state:'excused',exception:'Izin'})
+})

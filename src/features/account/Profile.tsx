@@ -1,11 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { ChevronDown, ChevronRight, ContactRound, Download, FileLock2, LockKeyhole, LogOut, Pencil, Settings2, Smartphone, type LucideIcon } from 'lucide-react'
+import { Bell, BookOpenCheck, ChevronDown, ChevronRight, ContactRound, Download, FileLock2, LockKeyhole, LogOut, Pencil, Settings2, Smartphone, type LucideIcon } from 'lucide-react'
 import { approver, ContactForm, Device, Password } from './Activation'
 import { labels, useAction, type Props, type Contact, type Documents, type DocumentKind } from './account'
 
 function ContactDetails({data}:{data:Contact}) {
-  return <div><p>{data.address}</p><p className="muted">Darurat · {data.contact} · +{data.phone}</p></div>
+  return <div className="contact-info">
+    <div><small>Alamat tempat tinggal</small><p>{data.address}</p></div>
+    <div><small>Kontak darurat</small><p>{data.contact}</p><p>+{data.phone}</p></div>
+  </div>
 }
 
 function Downloads({client,id,data}:{client:SupabaseClient,id:string,data:Documents}) {
@@ -50,11 +53,11 @@ export function Profile({session,preference,choose,children}:{
   const owner=a.role==='owner'
   const reviewer=approver(a.role)
   const initials=a.name.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()
-  const role=a.role==='employee'?'Karyawan':a.role[0].toUpperCase()+a.role.slice(1)
+  const role=a.role==='admin'?'Manager':a.role==='employee'?'Karyawan':a.role[0].toUpperCase()+a.role.slice(1)
   const deviceStatus=a.requested?'Menunggu persetujuan '+reviewer:
-    a.registered?(a.pending?'Aktif · Ada pengajuan ganti HP':'Aktif di peramban ini'):
+    a.registered?(a.pending?'Aktif · Ada pengajuan penggantian HP':'Aktif di peramban ini'):
     a.first_device?'Belum didaftarkan':'Perlu ganti perangkat'
-  const automatic=owner?'Otomatis sesuai jam':'Ikuti shift'
+  const automatic=owner?'Otomatis sesuai waktu':'Ikuti shift'
   return <div className="my-profile">
     <h1>Profil saya</h1>
     <div className="profile-identity">
@@ -63,15 +66,16 @@ export function Profile({session,preference,choose,children}:{
         <p>{[a.position||role,a.outlet].filter(Boolean).join(' · ')}</p>
       </div>
     </div>
+    <div className="profile-links">
+      <a className="panel install-link" href="/profil/pesan"><Bell size={18} aria-hidden/>Pusat pesan<ChevronRight size={18} aria-hidden/></a>
+      <a className="panel install-link" href="/profil/evaluasi"><BookOpenCheck size={18} aria-hidden/>{owner?'Evaluasi tim':'Evaluasi saya'} dan SOP<ChevronRight size={18} aria-hidden/></a>
+    </div>
     <ProfileSection icon={ContactRound} title="Data pribadi" attention={a.profile_pending}
-      hint={a.profile_pending?'Menunggu persetujuan '+reviewer:'Alamat, kontak darurat dan dokumen'}>
+      hint={a.profile_pending?'Menunggu persetujuan '+reviewer:'Alamat, kontak darurat, dan dokumen'}>
       <p className="muted">{role} · NIK {a.nik}</p>
       {a.profile_pending?<p role="status">Perubahan profil menunggu persetujuan {reviewer}.</p>:null}
       {editing&&!owner&&!a.profile_pending?<ContactForm {...session} cancel={()=>edit(false)} onSent={()=>edit(false)}/>:<>
-        {a.profile&&<div className="contact-info">
-          <div><small>Alamat tinggal</small><p>{a.profile.address}</p></div>
-          <div><small>Kontak darurat</small><p>{a.profile.contact}</p><p>+{a.profile.phone}</p></div>
-        </div>}
+        {a.profile&&<ContactDetails data={a.profile}/>}
         {a.profile_pending?<button className="plain" onClick={reload}>Periksa status profil</button>:
           !owner&&<button className="plain profile-action" onClick={()=>edit(true)}><Pencil size={17} aria-hidden/>Ajukan perubahan profil</button>}
       </>}
@@ -82,7 +86,7 @@ export function Profile({session,preference,choose,children}:{
     </ProfileSection>
     {!owner&&<ProfileSection icon={Smartphone} title="Perangkat absen" hint={deviceStatus}
       attention={!a.registered||a.pending} expanded={!a.registered||a.pending}>
-      {a.role!=='employee'&&!a.registered&&<p className="muted">Pendaftaran hanya untuk absen pribadi. Kamu tetap bisa mengelola tim.</p>}
+      {!['employee','purchasing'].includes(a.role)&&!a.registered&&<p className="muted">Pendaftaran hanya diperlukan untuk absen pribadi. Anda tetap dapat mengelola tim.</p>}
       <Device {...session}/>
     </ProfileSection>}
     <ProfileSection icon={Settings2} title="Pengaturan akun" hint={'Kata sandi · Tema '+(preference||automatic)}
@@ -93,7 +97,7 @@ export function Profile({session,preference,choose,children}:{
         </select>
       </label>
       {password==='editing'?<Password {...session} cancel={()=>setPassword('closed')} onSaved={()=>setPassword('saved')}/>:<>
-        {password==='saved'&&<p role="status">Kata sandi berhasil diubah.</p>}
+        {password==='saved'&&<p role="status">Kata sandi sudah diubah.</p>}
         <button className="plain profile-action" onClick={()=>setPassword('editing')}><LockKeyhole size={18} aria-hidden/>Ganti kata sandi</button>
       </>}
       <a className="install-link" href="/profil/pasang"><Download size={18} aria-hidden/>Pasang Temu<ChevronRight size={18} aria-hidden/></a>
@@ -115,7 +119,7 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
     let cancelled=false
     client.rpc('review_status',{person}).then(({data,error})=>{
       if (cancelled) return
-      if (error) setNotice('Tidak dapat memuat data aktivasi.')
+      if (error) setNotice('Gagal memuat data aktivasi.')
       else setData(data)
     })
     return ()=>{cancelled=true}
@@ -140,6 +144,7 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
     {notice && <p role="status">{notice}</p>}{error && <p role="alert">{error}</p>}
     {data && <>
       <details open={!!data.profile_request}><summary>Data diri</summary>
+      {data.profile_request&&data.profile&&<strong>Data saat ini</strong>}
       {data.profile?<ContactDetails data={data.profile}/>:<p className="muted">Belum dilengkapi.</p>}
       {data.profile_request && data.pending_profile && <>
         <strong>Usulan perubahan</strong><ContactDetails data={data.pending_profile}/>
@@ -150,12 +155,12 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
       <details open={!!data.device_request}><summary>Perangkat absen</summary>
       <p>{data.active?'Ada peramban terdaftar.':'Belum ada peramban aktif.'}</p>
       {data.device_request && <>
-        <p>Pastikan pemohon adalah pemilik akun. Persetujuan akan mencabut akses absen peramban lama.</p>
+        <p>Pastikan pemohon adalah pemilik akun. Jika disetujui, peramban lama akan kehilangan akses absen.</p>
         <div className="actions"><button className="primary" disabled={busy} onClick={()=>review('device',true)}>Setujui perangkat</button>
           <button className="plain" disabled={busy} onClick={()=>review('device',false)}>Tolak perangkat</button></div>
       </>}
       {data.active && <button className="plain" disabled={busy} onClick={()=>{
-        if (confirm('Cabut akses absen dan batalkan pengajuan perangkat?')) save('revoke_device',{},'Perangkat dicabut.')
+        if (confirm('Cabut akses absen dan batalkan pengajuan perangkat?')) save('revoke_device',{},'Akses perangkat dicabut.')
       }}>Cabut akses perangkat</button>}
       </details>
       <details><summary>Dokumen pribadi</summary>
@@ -164,7 +169,7 @@ export function ReviewAccount({client,person}:{client:SupabaseClient,person:stri
         e.preventDefault()
         save('set_documents',{required:new FormData(e.currentTarget).getAll('required')},'Persyaratan tersimpan.')
       }}>
-        <p className="muted">Pilih hanya dokumen wajib. Karyawan perlu melengkapinya sebelum masuk ke Beranda.</p>
+        <p className="muted">Pilih hanya dokumen yang wajib diunggah. Karyawan perlu melengkapinya sebelum membuka Beranda.</p>
         {(Object.keys(labels) as DocumentKind[]).map(k=><label key={k}>
           <input type="checkbox" name="required" value={k} defaultChecked={data.documents.includes(k)}/> {labels[k]}
         </label>)}

@@ -30,7 +30,7 @@ function weekTable(team:Team,first:string,outlet:string){
   const days=new Map(team.days.map(d=>[d.person+'|'+d.day,d]))
   if(team.required.some(key=>!days.has(key))) return
   const period=display(first)+' – '+display(offset(first,6),{dateStyle:'medium'})
-  const lines=['*Jadwal '+outlet+'*',period+' · jam lokal outlet']
+  const lines=['*Jadwal '+outlet+'*',period+' · waktu setempat di outlet']
   const groups:WeekTable['groups']=[]
   const legend:WeekTable['legend']=new Map()
   for(const [title,people] of grouped(team.staff)){
@@ -72,14 +72,14 @@ function Preview({table,close}:{table:WeekTable & {message:string},close:()=>voi
       if(disposed) return
       url=URL.createObjectURL(file)
       setImage({file,url})
-    }).catch(()=>{if(!disposed) warn('Gambar gagal dibuat. Coba lagi atau kirim sebagai teks.')})
+    }).catch(()=>{if(!disposed) warn('Gagal membuat gambar. Coba lagi atau kirim jadwal sebagai teks.')})
     return ()=>{disposed=true;if(url) URL.revokeObjectURL(url)}
   },[table])
   const native=image&&typeof navigator.share==='function'&&navigator.canShare?.({files:[image.file]})
   async function share(file:File){
     try{await navigator.share({files:[file]})}
     catch(e){
-      if(!(e instanceof Error&&e.name==='AbortError')) warn('Tidak dapat berbagi langsung. Unduh PNG dan lampirkan di WhatsApp.')
+      if(!(e instanceof Error&&e.name==='AbortError')) warn('Tidak dapat membagikan gambar langsung. Unduh PNG. Lampirkan di WhatsApp.')
     }
   }
   return <ScheduleDialog close={close}>
@@ -89,7 +89,7 @@ function Preview({table,close}:{table:WeekTable & {message:string},close:()=>voi
       {image?<><a href={image.url} target="_blank" rel="noopener">
         <img src={image.url} alt={'Jadwal '+table.outlet+' · '+table.period+' · Buka ukuran penuh'}/>
       </a>
-      <p>{native?'Pilih WhatsApp di menu berbagi, lalu pilih grup outlet.':'Unduh gambar, lalu lampirkan di grup WhatsApp outlet.'}</p>
+      <p>{native?'Pilih WhatsApp di menu berbagi. Pilih grup outlet.':'Unduh gambar. Lampirkan di grup WhatsApp outlet.'}</p>
       <div className="actions">
         {native&&<button className="primary" onClick={()=>share(image.file)}><Share2 size={17} aria-hidden/>Bagikan gambar</button>}
         <a className={native?'plain':'primary'} href={image.url} download={image.file.name}><Download size={17} aria-hidden/>Unduh PNG</a>
@@ -113,17 +113,17 @@ export function ShareWeek({team,client,site,first,disabled,refresh}:{
   function preview(){
     void run(async()=>{
       const {data,error}=await client.rpc('team_schedule',{site:site.id,first_day:first})
-      if(error||!data) throw 'Gagal memeriksa jadwal. Muat ulang lalu coba lagi.'
+      if(error||!data) throw 'Gagal memeriksa jadwal. Muat ulang jadwal. Coba lagi.'
       const latest=weekTable(data,first,site.name)
-      if(!latest){refresh();throw 'Jadwal berubah. Lengkapi dan setujui semua hari dahulu.'}
+      if(!latest){refresh();throw 'Jadwal berubah. Lengkapi jadwal setiap hari. Setujui semua hari sebelum membagikan jadwal.'}
       setTable(latest)
     })
   }
   return <div className="share-week">
     <button className="primary share-trigger" disabled={!ready||busy} onClick={preview}>
-      <Share2 size={19} aria-hidden/>Share Jadwal
+      <Share2 size={19} aria-hidden/>Bagikan jadwal
     </button>
-    {!ready&&<small>Aktif setelah jadwal seluruh tim lengkap dan disetujui untuk pekan ini.</small>}
+    {!ready&&<small>Anda dapat membagikan jadwal setelah jadwal seluruh tim untuk pekan ini lengkap dan disetujui.</small>}
     {error&&<p role="alert">{error}</p>}
     {table&&ready&&<Preview table={table} close={()=>setTable(undefined)}/>}
   </div>

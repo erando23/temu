@@ -37,7 +37,7 @@ export function previewLog(machineId:Id,bytes:Uint8Array,mappings:Mapping[]):Imp
   const offset=offsets.get(zone)
   const selected=mappings.filter(m=>m.machineId===machineId)
   if (!offset || header!=='TEMU-TEST-1\t'+machineId+'\t'+zone || selected.some(m=>m.zone!==zone))
-    throw Error('Periksa format uji, mesin dan zona outlet.')
+    throw Error('Periksa format uji, mesin, dan zona waktu outlet.')
   if (!lines.length || lines.length>5000) throw Error('Gunakan 1–5.000 transaksi uji.')
   const result:ImportPreview={zone,rows:[],duplicates:[],unknown:[],invalid:[],range:null}
   const unique=new Map<string,Transaction>()
@@ -45,7 +45,7 @@ export function previewLog(machineId:Id,bytes:Uint8Array,mappings:Mapping[]):Imp
   for (const [i,text] of lines.entries()) {
     const line=i+2
     const parsed=transaction.exec(text)
-    if (!parsed) throw Error('Berkas bukan transaksi uji. Periksa baris '+line+'.')
+    if (!parsed) throw Error('Berkas tidak berisi transaksi uji. Periksa baris '+line+'.')
     const [,logId,localId,time,method]=parsed
     const utc=Date.parse(time+'Z')
     if (!Number.isFinite(utc) || new Date(utc).toISOString().slice(0,19)!==time) {

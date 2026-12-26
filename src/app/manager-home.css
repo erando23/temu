@@ -1,5 +1,5 @@
 .manager-home {
-  width:min(100%,40rem); justify-self:center; display:grid;
+  width:100%; justify-self:center; display:grid;
   grid-template-columns:minmax(0,1fr); gap:.85rem; align-content:start;
 }
 .manager-home .panel { padding:0 1rem; border-radius:18px }
@@ -19,7 +19,7 @@
 .home-picker button[aria-pressed=true] { border-color:var(--accent); background:var(--soft) }
 .outlet-switch small { color:#914508; font-size:.76rem; display:block }
 .home-picker small,.home-tasks small { display:block; color:var(--muted); font-weight:500; font-size:.8rem; margin-top:.15rem }
-.home-attendance { border:1px solid var(--line); border-radius:20px; overflow:hidden; background:var(--surface); color:var(--ink); text-align:center }
+.manager-home .home-attendance { padding:0; overflow:hidden; text-align:center }
 .home-landscape { display:block; position:relative; isolation:isolate; background:var(--forest); color:white; padding:1rem 1.1rem .75rem; text-align:left }
 .home-landscape .landscape { height:100%; width:64%; opacity:.72 }
 .home-landscape:before { content:''; position:absolute; inset:0; z-index:0; background:linear-gradient(90deg,var(--forest) 32%,transparent 100%) }
@@ -34,12 +34,11 @@
 .home-attendance > small { display:block; font-size:.73rem; color:var(--muted); font-weight:500; padding:.2rem .45rem .8rem }
 .home-tasks a { padding:.85rem 0; font-size:.96rem; gap:.6rem }
 .home-tasks .pending-approval strong { color:var(--accent) }
-.home-tasks a.pending-approval > svg:first-child { background:var(--forest); color:white }
 .home-tasks a + a,.home-more a { border-top:1px solid var(--line) }
 .home-tasks a > svg:first-child { box-sizing:content-box; width:19px; height:19px; padding:.6rem; background:var(--soft); border-radius:13px }
 .home-tasks a > svg:last-child { width:17px }
 .home-badge { white-space:nowrap; font-size:.77rem; border-radius:10px; padding:.3rem .55rem; margin-left:auto; background:var(--soft); color:var(--accent) }
-.home-tasks .home-badge + svg { margin-left:0 }
+.home-tasks a .home-badge + svg:last-child { margin-left:0 }
 .home-badge[data-alert=true],.home-warning { background:#fff0dc; color:#843d09 }
 .session-counts [data-alert=true] strong { color:#984207 }
 .home-warning { font-size:.86rem; padding:.75rem; border-radius:14px }
@@ -63,10 +62,48 @@
 .captain-home .hero h2 { max-width:100%; margin:.5rem 0 }
 .captain-attendance .intro { min-height:54px; padding:.8rem 1rem; text-align:left; flex-wrap:nowrap; color:var(--ink) }
 .captain-attendance .intro small { display:block; color:var(--accent); font-size:.9rem; margin-top:.15rem }
-.captain-attendance .session-counts { border-top:1px solid var(--line); padding-top:.65rem; margin-top:0 }
+.captain-attendance .intro strong { font-size:2rem; line-height:1.2 }
+.home-grid,.home-top,.home-groups { display:grid; grid-template-columns:minmax(0,1fr); gap:inherit }
+.manager-home [data-slot=card-header] { padding:1.1rem 0 .45rem }
+.manager-home [data-slot=card-title] { font-size:1rem; letter-spacing:-.025em }
+.manager-home .home-tools { padding-bottom:.55rem }
+.home-tools a {
+  display:flex; align-items:center; gap:.75rem; min-height:49px; padding:.6rem 0;
+  color:var(--ink); font-size:.87rem; font-weight:600;
+}
+.home-tools a+a { border-top:1px solid var(--line) }
+.home-tools svg { width:18px; color:var(--accent) }
+.home-tools svg:last-child { width:16px; margin-left:auto; color:var(--muted) }
+.home-tools a:hover span,.home-tasks a:hover strong { text-decoration:underline }
+.home-attendance progress {
+  display:block; appearance:none; border:0; width:calc(100% - 2rem); margin:1rem auto 0;
+  height:.45rem; border-radius:1rem; overflow:hidden; background:var(--soft); accent-color:var(--accent)
+}
+.home-attendance progress::-webkit-progress-bar { background:var(--soft) }
+.home-attendance progress::-webkit-progress-value { background:var(--accent); border-radius:1rem }
+.captain-attendance progress { margin-top:0 }
+.home-attendance .session-counts strong { font-size:1.5rem }
+.home-attendance .session-counts a:hover { background:var(--soft) }
+.home-tasks .home-badge { border-radius:2rem; font-weight:750 }
+.home-tasks a.pending-approval > svg:first-child { color:var(--deep); background:var(--lime) }
+@media(min-width:60.01rem) {
+  .manager-home { gap:1.25rem }
+  .home-top { grid-template-columns:minmax(0,1fr) minmax(15rem,30%); align-items:center }
+  .captain-home .home-top { grid-template-columns:minmax(0,1fr) }
+  .home-grid,.home-groups { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .home-groups .home-tools:only-child { grid-column:1/-1 }
+  .home-groups .home-tools:only-child [data-slot=card-content] { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1rem }
+  .home-groups .home-tools:only-child a { border:0 }
+  .captain-home .home-tasks { grid-column:1/-1 }
+  .manager-home .hero,.manager-home .home-landscape { padding:1.5rem }
+  .home-landscape p strong { font-size:2.6rem }
+  .manager-home .home-tools,.manager-home .home-tasks { padding-inline:1.35rem }
+  .home-tasks a { padding-block:1.15rem }
+  .manager-home .home-heading h1 { font-size:1.85rem }
+}
 @media(max-width:360px) {
   .manager-home { gap:.65rem }
-  .manager-home .panel { padding-inline:.75rem }
+  .manager-home .panel:not(.home-attendance) { padding-inline:.75rem }
   .home-tasks a { gap:.4rem; font-size:.9rem }
   .home-tasks small,.session-counts a { font-size:.74rem }
   .home-tasks a > svg:first-child { width:17px; height:17px; padding:.45rem }
@@ -107,3 +144,7 @@
   .employee-home .hero { padding:.9rem }
   .personal-overview .days button { font-size:.68rem }
 }
+
+.home-tasks .week-done strong,.home-tasks .week-done > svg { color:#126441 }
+.home-tasks a.week-done > svg:first-child { background:#dcf6e7; color:#126441 }
+.home-attendance .absence-link { display:flex; align-items:center; justify-content:center; gap:.3rem; font-size:.85rem; color:#922a2c; min-height:44px }
